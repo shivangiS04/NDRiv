@@ -1,0 +1,71 @@
+# Dellivery NDR Rescue
+
+AI-assisted recovery of failed cash-on-delivery shipments. The system ingests NDR events from the Dellivery TMS, opens a multilingual (English / Hindi / Hinglish / Tamil) conversation per shipment, resolves the issue (re-attempt slot, address fix, switch to prepaid, RTO), writes the outcome back to the TMS with **idempotent, verified** operations, and gives the NDR desk a live console with human takeover.
+
+> Built for the India AI Open Challenge Round 2 (Forward Deployed Engineer). Evidence-based notes: [docs/discovery.md](docs/discovery.md).
+
+## Architecture
+
+```
+TMS sandbox ──poll/webhook──► Intake ──► Shipment/NDREvent (dedupe on ndr_id)
+                                  │
+             Eval API / Console ──┴─► ConversationService (state machine, per-conversation lock)
+                                         │  NLU (rules; optional LLM for unclear only)   Policy engine (brand ∩ global)
+                                         ▼
+                              OperationManager ──► TMS client (rate limiter, retries, pagination)
+                                         │            PENDING→IN_PROGRESS→CONFIRMED | UNKNOWN→RECONCILING→…
+                                         ▼
+              Timeline / StructuredOutcome / Reminder / OptOut  (SQLAlchemy; Postgres in prod, SQLite locally)
+Next.js console ──(server-side proxy adds ops token)──► /api/ops/*
+```
+
+| Module | Path |
+|---|---|
+| TMS client (auth, limiter, retry, pagination) | `backend/app/tms/client.py` |
+| Idempotent write-back / reconciliation | `backend/app/tms/ops.py` |
+| Multilingual NLU (dates, slots, address, intents, STOP/abuse) | `backend/app/nlu.py` |
+| Reply copy in 4 languages | `backend/app/templates.py` |
+| Conversation state machine, outcomes, takeover | `backend/app/agent.py` |
+| Brand + global safety policy | `backend/app/policy.py` |
+| Ingestion, tenants, conversation start | `backend/app/intake.py` |
+| Reminder / recovery workers | `backend/app/worker.py` |
+| Eval contract endpoints | `backend/app/api_eval.py` |
+| Ops API / metrics | `backend/app/api_ops.py`, `backend/app/stats.py` |
+| PII masking, encryption, log scrubbing | `backend/app/pii.py` |
+| Console | `frontend/` |
+| Evaluation harness | `evaluation/` |
+
+Deviations from the suggested stack: tables are created by Alembic (`backend/migrations`) with `create_all` as a safety net; UI components are hand-written shadcn-style (Tailwind + lucide) instead of running the shadcn CLI; charts are plain CSS bars (no chart dependency). The chat channel is a **simulated WhatsApp-style gateway** (messages are persisted and returned via the API) because no BSP credentials exist.
+
+## Key design decisions
+* **Never double-book.** Every logical write has one stable `Idempotency-Key` (`sha256(awb, ndr_id, op, payload)`) and one DB row (unique constraint). Intent is committed *before* the write; a conditional `UPDATE … WHERE status IN (PENDING,RETRYABLE)` claims it so concurrent workers can't both execute it. After any timeout/5xx the shipment is **read back and compared** before anything is re-sent (same key). "Done" is only said after a GET shows the intended state.
+* **LLM never acts.** Dates, slots, pincodes and intents are rule-extracted and validated by the policy engine; every consequential step needs an explicit customer "yes" in a dedicated confirmation state. The optional LLM hook (`LLM_PROVIDER`) is off by default.
+* **Privacy.** PII is Fernet-encrypted at rest, masked in the API/UI by default, scrubbed from all logs, never put in timeline metadata, and never sent to a third-party AI.
+* **STOP beats everything**, including human takeover.
+
+## Run locally
+```bash
+cp .env.example .env            # add a sandbox key: curl -X POST $TMS_BASE_URL/v1/sandbox/tenants -d '{"name":"me"}' -H 'content-type: application/json'
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/alembic upgrade head && .venv/bin/uvicorn app.main:app --port 8000      # API + workers
+cd ../frontend && npm i && BACKEND_URL=http://localhost:8000 OPS_API_TOKEN=dev-ops-token npm run dev   # console on :3000
+```
+Or `docker compose up --build`. In the console open **System Health → Sync NDR feed**, then **NDR Queue → Start** on a shipment and chat as the customer.
+
+## Evaluation endpoints (fixed contract)
+`POST /api/eval/conversations` `{"awb","tms_api_key"}` → `{"conversation_id","messages":[{"text"}]}`
+`POST /api/eval/conversations/{id}/messages` `{"text"}` → `{"messages":[{"text"}]}` (returns only after any TMS write **and** read-back verification). Enabled by `ENABLE_EVAL_ENDPOINTS=true`. Extras (additive): optional `message_id` for exact de-dup, `GET …/messages` for the transcript incl. reminders.
+
+## Tests & evaluation
+```bash
+cd backend && .venv/bin/python -m pytest tests -q                    # 34 unit/integration/e2e tests (fake TMS with failure injection)
+.venv/bin/python ../evaluation/run.py --mode offline                 # all 300 gold conversations
+.venv/bin/python ../evaluation/run.py --mode live --limit 27         # real sandbox, rate-limited
+```
+Reports land in `evaluation/reports/`. See [docs/evaluation.md](docs/evaluation.md) for results **and honest limitations** (the rules were developed against these 300 conversations, so offline numbers are not a held-out estimate).
+
+## Deployment
+`render.yaml` is a Render Blueprint (Postgres + backend + console, always-on `starter` plans because the reminder scheduler needs a live process): Dashboard → New → Blueprint → this repo; set `TMS_API_KEY` on the backend and the *same* `OPS_API_TOKEN` on both services. Migrations run on container start. Required env: see `.env.example`. Health: `GET /health`.
+
+## Limitations
+No real WhatsApp/voice integration; delivery completion isn't observable via the TMS; NLU is rule-based (robust to the supplied phrasing, weaker on free-form language) with an optional LLM fallback that is not enabled; out-of-order delivery of customer messages can't be detected without sequence numbers (messages are processed serially per conversation).

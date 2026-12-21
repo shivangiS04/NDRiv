@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+__pycache__/
+.venv/
+node_modules/
+.next/
+*.log
+data/ndr_events.jsonl
+evaluation/reports/*.json
+.DS_Store
+.vscode/
