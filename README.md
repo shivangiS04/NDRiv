@@ -39,7 +39,7 @@ Deviations from the suggested stack: tables are created by Alembic (`backend/mig
 
 ## Key design decisions
 * **Never double-book.** Every logical write has one stable `Idempotency-Key` (`sha256(awb, ndr_id, op, payload)`) and one DB row (unique constraint). Intent is committed *before* the write; a conditional `UPDATE … WHERE status IN (PENDING,RETRYABLE)` claims it so concurrent workers can't both execute it. After any timeout/5xx the shipment is **read back and compared** before anything is re-sent (same key). "Done" is only said after a GET shows the intended state.
-* **LLM never acts.** Dates, slots, pincodes and intents are rule-extracted and validated by the policy engine; every consequential step needs an explicit customer "yes" in a dedicated confirmation state. The optional LLM hook (`LLM_PROVIDER`) is off by default.
+* **LLM never acts.** Dates, slots, pincodes and intents are rule-extracted and validated by the policy engine; every consequential step needs an explicit customer "yes" in a dedicated confirmation state. The optional LLM fallback (`LLM_PROVIDER=openai_compat` with Gemini, or `anthropic`) is only consulted for messages the rules can't parse; it receives PII-masked text, returns one label from a closed set, and can only route to a question or a confirmation prompt, never to a write. Off by default.
 * **Privacy.** PII is Fernet-encrypted at rest, masked in the API/UI by default, scrubbed from all logs, never put in timeline metadata, and never sent to a third-party AI.
 * **STOP beats everything**, including human takeover.
 
@@ -68,4 +68,4 @@ Reports land in `evaluation/reports/`. See [docs/evaluation.md](docs/evaluation.
 `render.yaml` is a Render Blueprint (Postgres + backend + console, always-on `starter` plans because the reminder scheduler needs a live process): Dashboard → New → Blueprint → this repo; set `TMS_API_KEY` on the backend and the *same* `OPS_API_TOKEN` on both services. Migrations run on container start. Required env: see `.env.example`. Health: `GET /health`.
 
 ## Limitations
-No real WhatsApp/voice integration; delivery completion isn't observable via the TMS; NLU is rule-based (robust to the supplied phrasing, weaker on free-form language) with an optional LLM fallback that is not enabled; out-of-order delivery of customer messages can't be detected without sequence numbers (messages are processed serially per conversation).
+No real WhatsApp/voice integration; delivery completion isn't observable via the TMS; NLU is rule-based (robust to the supplied phrasing, weaker on free-form language) with an optional LLM fallback for messages the rules don't understand (tested live with Gemini's free tier, which is rate-limited and occasionally unavailable, in which case the bot asks a clarifying question); out-of-order delivery of customer messages can't be detected without sequence numbers (messages are processed serially per conversation).

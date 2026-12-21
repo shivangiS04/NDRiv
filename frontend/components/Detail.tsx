@@ -25,17 +25,17 @@ export default function Detail({ awb, onClose }: { awb: string; onClose: () => v
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onClick={onClose}>
       <div className="flex h-full w-full max-w-[1100px] flex-col bg-slate-50 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
-          <div><div className="flex items-center gap-2"><h2 className="font-mono text-base font-semibold">{awb}</h2>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+          <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-mono text-base font-semibold">{awb}</h2>
             {conv && <Badge tone={STATUS_TONE[conv.status]}>{pretty(conv.status)}</Badge>}
             {d && <Badge tone="blue">{REASON_LABEL[d.shipment.reason_code] || d.shipment.reason_code}</Badge>}
             {conv && <Badge tone="blue">{LANG_LABEL[conv.language] || conv.language}</Badge>}
-            {d?.shipment.source !== "sandbox_live" && <Badge tone="amber">{d?.shipment.source}</Badge>}</div>
-            <p className="mt-0.5 text-xs text-slate-500">{d?.shipment.brand} · order ref {d?.shipment.order_ref} · conversation origin: {conv?.origin || "none"}</p></div>
+            {d && d.shipment.source !== "sandbox_live" && <Badge tone="amber">{d?.shipment.source}</Badge>}</div>
+            <p className="mt-0.5 break-words text-xs text-slate-500">{d?.shipment.brand} · order ref {d?.shipment.order_ref} · conversation origin: {conv?.origin || "none"}</p></div>
           <Button variant="ghost" onClick={onClose}><X size={18} /></Button>
         </div>
         {loading ? <div className="flex flex-1 items-center justify-center"><Spinner /></div> : error ? <ErrorBox msg={error} /> : (
-          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[1fr_380px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[1fr_380px] [&>*]:min-w-0">
             <Card className="flex min-h-[520px] flex-col">
               <CardHeader title="Conversation" sub="Simulated WhatsApp-style channel. Every message is persisted and audited." />
               <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#efeae2] p-4" style={{ maxHeight: 520 }}>
@@ -77,7 +77,7 @@ export default function Detail({ awb, onClose }: { awb: string; onClose: () => v
             </Card>
             <div className="space-y-4">
               <Card><CardHeader title="Shipment" right={<Button variant="ghost" onClick={() => setReveal(!reveal)}>{reveal ? <EyeOff size={14} /> : <Eye size={14} />}{reveal ? "Mask" : "Reveal PII"}</Button>} />
-                <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 px-5 py-3 text-sm">
+                <dl className="grid grid-cols-[92px_1fr] gap-y-1.5 break-words px-4 py-3 text-sm sm:grid-cols-[110px_1fr] sm:px-5">
                   <dt className="text-slate-500">Customer</dt><dd>{d.shipment.customer.name}</dd>
                   <dt className="text-slate-500">Phone</dt><dd>{d.shipment.customer.phone}</dd>
                   <dt className="text-slate-500">Address</dt><dd>{d.shipment.customer.address.line1}, {d.shipment.customer.address.city} {d.shipment.customer.address.pincode}</dd>

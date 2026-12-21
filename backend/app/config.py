@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     llm_provider: str = "none"  # none | anthropic | openai_compat
     llm_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
+    llm_timeout_s: float = 8.0       # per attempt; the fallback retries once, so worst case is about 2x
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"   # used by openai_compat (default: Gemini)
 
     # Cost model assumptions (INR) used for cost-per-rescued-shipment

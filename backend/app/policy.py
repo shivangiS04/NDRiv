@@ -51,9 +51,9 @@ def window(today: date) -> tuple[date, date]:
 
 
 def window_text(today: date, lang: str = "en") -> str:
-    from .templates import fmt_date
+    from .templates import fmt_day
     days = [today + timedelta(days=i) for i in range(MAX_DAYS_AHEAD + 1) if (today + timedelta(days=i)).weekday() != 6]
-    return ", ".join(fmt_date(d, lang) for d in days)
+    return ", ".join(fmt_day(d, lang) for d in days)
 
 
 def validate_date(d: date, today: date) -> str | None:

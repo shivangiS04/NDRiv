@@ -126,7 +126,7 @@ DID_NOT_ORDER = ["never ordered", "did not order", "didn't order", "didnt order"
                  "ஆர்டர் செய்யவில்லை", "ஆர்டர் பண்ணவில்லை", "நான் ஆர்டர்"]
 REFUSE = ["don't want", "dont want", "do not want", "not want", "return it", "return this", "send it back",
           "take it back", "refuse", "cancel", "wapas le jao", "wapas kar do", "wapas bhej", "return karo",
-          "nahi chahiye", "nahin chahiye", "mat bhejo order", "cancel karo",
+          "nahi chahiye", "nahin chahiye", "mat bhejo order", "cancel karo", "lauta do", "lauta dijiye", "lautao", "lauta dena", "wapas karo", "wapis bhej", "wapis kar do", "return kar do",
           "नहीं चाहिए", "नहीं चाहिये", "नही चाहिए", "वापस ले जाइए", "वापस", "रद्द", "कैंसिल", "लौटा",
           "intha order vendaam", "indha order vendaam", "order vendaam", "order vendam", "thirumbi anuppunga",
           "thirumbi", "இனி வேண்டாம்", "வேண்டாம்", "திருப்பி", "ரத்து", "வேண்டாமே"]

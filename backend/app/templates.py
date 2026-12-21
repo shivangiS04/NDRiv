@@ -30,6 +30,12 @@ def fmt_date(d: date, lang: str) -> str:
     return f"{d.day} {MONTHS[k][d.month - 1]} ({WEEKDAYS[k][d.weekday()]})"
 
 
+def fmt_day(d: date, lang: str) -> str:
+    """Compact form for lists inside parentheses ("Mon 21 Dec"), so the copy never nests brackets."""
+    k = "en" if lang in ("en", "hinglish") else lang
+    return f"{WEEKDAYS[k][d.weekday()]} {d.day} {MONTHS[k][d.month - 1]}"
+
+
 def slot_label(slot: str, lang: str) -> str:
     return SLOT_LABEL[lang][slot]
 

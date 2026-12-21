@@ -28,13 +28,13 @@ class FakeClient:
 @pytest.fixture
 def gemini(monkeypatch):
     cfg = state.svc.cfg
-    for k, v in dict(llm_provider="openai_compat", llm_api_key=SECRET, llm_model="gemini-2.0-flash",
+    for k, v in dict(llm_provider="openai_compat", llm_api_key=SECRET, llm_model="gemini-3.5-flash-lite",
                      llm_base_url="https://generativelanguage.googleapis.com/v1beta/openai").items():
         monkeypatch.setattr(cfg, k, v, raising=False)
     from app import config
     monkeypatch.setattr(config.get_settings(), "llm_provider", "openai_compat", raising=False)
     monkeypatch.setattr(config.get_settings(), "llm_api_key", SECRET, raising=False)
-    monkeypatch.setattr(config.get_settings(), "llm_model", "gemini-2.0-flash", raising=False)
+    monkeypatch.setattr(config.get_settings(), "llm_model", "gemini-3.5-flash-lite", raising=False)
     monkeypatch.setattr(config.get_settings(), "llm_base_url", "https://generativelanguage.googleapis.com/v1beta/openai", raising=False)
     import types
     monkeypatch.setattr(llm, "httpx", types.SimpleNamespace(AsyncClient=FakeClient))   # only the llm module sees the fake
@@ -60,7 +60,7 @@ async def test_request_shape_and_pii_masking(gemini):
     assert headers["Authorization"] == f"Bearer {SECRET}"
     sent = body["messages"][0]["content"]
     assert "9876543210" not in sent and "a.b@x.com" not in sent
-    assert body["model"] == "gemini-2.0-flash" and body["temperature"] == 0
+    assert body["model"] == "gemini-3.5-flash-lite" and body["temperature"] == 0
 
 
 async def test_failures_degrade_to_unclear_and_never_log_secrets(gemini, caplog):
