@@ -35,9 +35,10 @@ class Settings(BaseSettings):
     dedupe_window_s: float = 5.0
 
     # Optional LLM fallback for unclear messages (masked input, closed label set). Off by default.
-    llm_provider: str = "none"  # none | anthropic
+    llm_provider: str = "none"  # none | anthropic | openai_compat
     llm_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"   # used by openai_compat (default: Gemini)
 
     # Cost model assumptions (INR) used for cost-per-rescued-shipment
     cost_per_conversation_inr: float = 0.9

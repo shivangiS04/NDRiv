@@ -386,10 +386,10 @@ class ConversationService:
                 ctx.step = "ASK_ADDRESS"
                 self.say(ctx, "ask_address")
                 return
-            if label == "prepaid":
+            if label == "prepaid" and ctx.policy.can("prepaid"):
                 await self._propose_prepaid(ctx)
                 return
-            if label == "return":
+            if label == "return" and ctx.policy.can("rto"):
                 await self._propose_rto(ctx, False)
                 return
         n = ctx.state.get("unclear", 0) + 1
