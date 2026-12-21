@@ -88,6 +88,13 @@ if cfg0.enable_eval_endpoints:
 app.include_router(ops_router)
 
 
+@app.get("/", include_in_schema=False)
+async def root():
+    return {"service": "Dellivery NDR Rescue API", "health": "/health", "docs": "/docs",
+            "eval": ["POST /api/eval/conversations", "POST /api/eval/conversations/{id}/messages"],
+            "console": "served separately (ndr-console)"}
+
+
 @app.get("/health")
 async def health():
     db_ok = True
