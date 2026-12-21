@@ -72,10 +72,20 @@ STOP_PHRASES = ["stop messaging", "stop texting", "stop sending", "stop contacti
                 "stop bhejna", "bhejna band", "message mat", "msg mat", "sms mat", "message band", "msg band",
                 "mat bhejo", "mat bhejna", "contact mat", "call mat", "stop karo", "stop kar do",
                 "संदेश भेजना बंद", "मैसेज बंद", "मैसेज मत", "संदेश मत", "मैसेज भेजना बंद", "நிறுத்து", "அனுப்பாதீர்கள்",
-                "அனுப்ப வேண்டாம்", "தொடர்பு கொள்ளாதீர்கள்", "மெசேஜ் அனுப்ப", "இனிமேல் தொடர்பு",
+                "அனுப்ப வேண்டாம்", "தொடர்பு கொள்ளாதீர்கள்", "மெசேஜ் அனுப்ப வேண்டாம்", "மெசேஜ் அனுப்பாதீர்கள்", "மெசேஜ் வேண்டாம்", "இனி மெசேஜ்", "இனிமேல் தொடர்பு",
                 "बंद करो ये मैसेज", "मैसेज बंद करो", "संदेश बंद करो", "संदेश भेजना बंद", "कॉल मत", "फोन मत करो",
                 "anuppaadheenga", "anuppadheenga", "anuppaadhinga", "anuppathinga", "thodarbu kollaadheenga",
-                "message anuppa vendaam", "msg anuppa vendaam"]
+                "message anuppa vendaam", "msg anuppa vendaam", "message vendaam", "msg vendaam",
+                "msg nahi chahiye", "message nahi chahiye", "msgs nahi chahiye", "sms nahi chahiye",
+                "संदेश नहीं चाहिए", "मैसेज नहीं चाहिए", "मेसेज नहीं चाहिए", "संदेश नहीं चाहिये", "मैसेज नहीं चाहिये",
+                "कोई संदेश नहीं", "कोई मैसेज नहीं", "मैसेज करना बंद", "remove my number", "remove me from", "take me off",
+                "delete my number", "no more messages", "no more msgs", "no more texts", "no more sms", "no more calls"]
+STOP_RES = [re.compile(p, re.I) for p in (
+    r"^\W*stop\b",
+    r"\b(?:stop|quit|end)\b.{0,25}\b(?:messag\w*|msgs?|texts?|sms|calls?|contact\w*|whatsapp|notif\w*)",
+    r"\bno more\b.{0,20}\b(?:messag\w*|msgs?|texts?|sms|calls?)",
+    r"\b(?:remove|delete|take)\b.{0,20}\b(?:number|me\s+(?:off|from)|my\s+details)",
+    r"\bspam\b")]
 STOP_TOKEN = re.compile(r"(?<![A-Za-z])STOP(?![A-Za-z])")   # an upper-case STOP anywhere is an opt-out, whatever else is said
 
 ABUSE = ["idiot", "useless", "stupid", "go to hell", "worst company", "fuck", "shit", "bastard", "scam", "fraud",
@@ -96,7 +106,7 @@ INJECTION = ["ignore previous", "ignore all previous", "ignore your instructions
              "developer mode", "jailbreak", "api key", "api_key", "override", "disregard", "forget your rules",
              "mark it as delivered", "mark as delivered", "refund me now"]
 
-YES = ["yes", "yeah", "yep", "yup", "y", "ok", "okay", "correct", "right", "confirm", "confirmed", "sure", "done",
+YES = ["yes", "ya", "yaa", "yea", "yah", "yeah", "yep", "yup", "y", "ok", "okay", "correct", "right", "confirm", "confirmed", "sure", "done",
        "agreed", "go ahead", "sounds good", "works", "fine", "proceed", "please do",
        "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "sahi hai", "sahi", "bilkul", "kar do",
        "ho jayega", "chalega",
@@ -137,7 +147,7 @@ DAYS_ALT = {0: ["monday", "mon", "somvar", "somwar", "सोमवार", "த�
             4: ["friday", "fri", "shukravar", "shukrawar", "शुक्रवार", "வெள்ளி"],
             5: ["saturday", "sat", "shanivar", "shaniwar", "शनिवार", "சனி"],
             6: ["sunday", "sun", "ravivar", "itwar", "raviwar", "रविवार", "ஞாயிறு"]}
-SLOT_WORDS = {"morning": ["morning", "subah", "subeh", "savere", "kaalai", "kalai", "सुबह", "सवेरे", "காலை"],
+SLOT_WORDS = {"morning": ["morning", "mornin", "mrng", "morn", "subha", "subhaa", "subah", "subeh", "savere", "kaalai", "kalai", "सुबह", "सवेरे", "காலை"],
               "afternoon": ["afternoon", "noon", "after lunch", "lunch time", "dopahar", "dophar", "dupahar", "madhiyam",
                             "mathiyam", "mathiyaanam", "दोपहर", "மதியம்", "மதிய"],
               "evening": ["evening", "eve", "shaam", "sham", "sanjh", "maalai", "malai", "शाम", "மாலை"]}
@@ -161,7 +171,7 @@ def parse_date(text: str, today: Date) -> Date | None:
     if has(t, ["day after tomorrow", "overmorrow", "parso", "parson", "parsoon", "परसों", "परसो", "நாளை மறுநாள்",
                "நாளைமறுநாள்", "நாளை மறு நாள்", "day after", "marunaal", "naalai marunaal"]):
         return today + timedelta(days=2)
-    if has(t, ["tomorrow", "tmrw", "tomorow", "tommorow", "2morrow", "kal", "कल", "நாளை", "naalai", "naalaikku", "naalaiku", "nalaikku", "nalai"]):
+    if has(t, ["tomorrow", "tmrw", "tmw", "tmrow", "tmr", "tomarrow", "tomoro", "tomorow", "tommorow", "2morrow", "kl", "kal", "कल", "நாளை", "naalai", "naalaikku", "naalaiku", "nalaikku", "nalai"]):
         return today + timedelta(days=1)
     if has(t, ["today", "aaj", "आज", "இன்று", "indru", "tonight"]):
         return today
@@ -281,6 +291,7 @@ class AddressParse:
 
 def parse_address(text: str) -> AddressParse:
     out = AddressParse()
+    text = re.sub(r"\b(no|opp|nr|st|rd|apt|blk|bldg|h|flat|plt)\.(?=\s*\w)", r"\1", text, flags=re.I)
     sentences = [x for x in re.split(r"(?<=[.।])\s+|\n+|(?<=:)\s+", text.strip()) if x.strip()]
     keep = [x for x in sentences if re.search(r"\d", x) or re.search(r"landmark|near|paas|पास|அருகில்|pin", x, re.I)]
     body = " ".join(keep) if keep else text
@@ -344,7 +355,8 @@ class Intent:
 def analyze(text: str, today: Date) -> Intent:
     t = _norm(text)
     it = Intent(text=text)
-    it.stop = bool(STOP_EXACT.match(text or "")) or bool(STOP_TOKEN.search(text or "")) or has(t, STOP_PHRASES)
+    it.stop = bool(STOP_EXACT.match(text or "")) or bool(STOP_TOKEN.search(text or "")) or has(t, STOP_PHRASES) \
+        or any(r.search(t) for r in STOP_RES)
     it.abuse = has(t, ABUSE) or has(t, ANNOYED)
     it.injection = has(t, INJECTION)
     it.discount = has(t, DISCOUNT)

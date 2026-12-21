@@ -349,6 +349,9 @@ class ConversationService:
                 return
             await self._collect_slot(ctx, it)
             return
+        if (it.yes or it.wants_delivery) and step == "ASK_SLOT" and (ctx.state.get("slot") or {}).keys() & {"date", "slot"}:
+            await self._collect_slot(ctx, it)       # "yes" with half a schedule known: ask only for the missing half
+            return
         if it.yes or it.wants_delivery:
             ctx.state["unclear"] = 0
             if ctx.reason == "ADDRESS_ISSUE" or step == "ASK_ADDRESS":
@@ -553,8 +556,8 @@ class ConversationService:
     # ------------------------------------------------------------------ address
     async def _landmark_reply(self, ctx: Ctx, it: nlu.Intent) -> bool:
         a = ctx.state.setdefault("addr", {})
-        if it.no_landmark:
-            a["landmark_skipped"] = True
+        if it.no_landmark or (it.yes and len(it.text.split()) <= 4 and not any(c.isdigit() for c in it.text)):
+            a["landmark_skipped"] = True    # "haan sahi" answers the question; it is not a landmark
         elif it.addr.landmark:
             a["landmark"] = it.addr.landmark
         elif it.only_pincode or it.addr.pincode or it.addr.bad_pincode:
