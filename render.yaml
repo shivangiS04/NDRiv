@@ -26,6 +26,11 @@ services:
       # OPTOUT_SCOPE=awb is sandbox-only (all sandbox NDRs share one phone); use "phone" in production.
       - { key: OPTOUT_SCOPE, value: "awb" }
       - { key: CORS_ORIGINS, value: "*" }
+      # Optional LLM fallback for messages the rules can't parse (set LLM_API_KEY to enable; leave LLM_PROVIDER=none to disable)
+      - { key: LLM_PROVIDER, value: "openai_compat" }
+      - { key: LLM_MODEL, value: "gemini-3.5-flash-lite" }
+      - { key: LLM_BASE_URL, value: "https://generativelanguage.googleapis.com/v1beta/openai" }
+      - { key: LLM_API_KEY, sync: false }
 
   - type: web
     name: ndr-console
