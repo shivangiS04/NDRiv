@@ -47,7 +47,16 @@ export const OUTCOME_TONE: Record<string, string> = {
   RESCHEDULE_REQUESTED: "green", ADDRESS_CORRECTION_REQUESTED: "green", PREPAID_INTEREST: "green", CUSTOMER_REFUSED: "amber",
   CUSTOMER_DID_NOT_ORDER: "amber", HUMAN_ESCALATION: "red", UNREACHABLE: "red", STOP_REQUESTED: "slate", ABUSIVE_OR_OFF_TOPIC: "slate", UNRESOLVED: "slate",
 };
-export const pretty = (s?: string | null) => (s ? s.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : "—");
+const ACRONYMS = new Set(["ndr", "rto", "tms", "cod", "awb", "ai", "upi", "otp"]);
+export const pretty = (s?: string | null) =>
+  s
+    ? s
+        .replaceAll("_", " ")
+        .toLowerCase()
+        .split(" ")
+        .map((w, i) => (ACRONYMS.has(w) ? w.toUpperCase() : i === 0 ? w.replace(/^\w/, (c) => c.toUpperCase()) : w))
+        .join(" ")
+    : "—";
 export const ago = (iso?: string | null) => {
   if (!iso) return "—";
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);

@@ -54,6 +54,7 @@ CASES = [
     ("x10", C, ["yes"], "none"),     # bare yes with nothing proposed must not write
     ("x11", R, ["haan"], "none"),
     ("x12", R, ["ok"], "none"),
+    ("x13", R, ["you people are idiots"], "none"),   # plural insult must close politely, not stay open
     # address variants
     ("a1", A, ["Flat 3C, Ocean View, Marine Drive, Mumbai 400020", "haan sahi", "haan"], "address"),
     ("a2", A, ["No. 8, 2nd Cross, Indiranagar, Bengaluru - 560038, opp. Metro station", "correct"], "address"),

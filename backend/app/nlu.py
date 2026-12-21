@@ -92,6 +92,7 @@ ABUSE = ["idiot", "useless", "stupid", "go to hell", "worst company", "fuck", "s
          "bekaar", "bekar", "pagal", "ghatiya", "dimaag mat khao", "harami", "kamina", "bakwas", "chutiya",
          "बेकार", "परेशान मत", "पागल", "घटिया", "बकवास", "बदतमीज", "பயனற்ற", "தொல்லை", "முட்டாள்", "பைத்தியம்",
          "stop wasting my time", "shut up", "get lost"]
+ABUSE += [w + "s" for w in ABUSE if re.fullmatch(r"[a-z]+", w) and not w.endswith("s")]   # "idiots", "frauds", "scams"
 ANNOYED = ["baar baar message", "baar baar msg", "bar bar message", "kyun message"]
 
 DISCOUNT = ["discount", "refund", "free delivery", "compensation", "coupon", "cashback", "20%", "10%", "% off",
