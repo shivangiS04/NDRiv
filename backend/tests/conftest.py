@@ -3,6 +3,7 @@ import sys
 import tempfile
 
 os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{tempfile.mkdtemp()}/test.db")
+os.environ["DB_NULL_POOL"] = "1"
 os.environ["ENABLE_BACKGROUND_WORKERS"] = "false"
 os.environ["TMS_API_KEY"] = ""
 os.environ["SECRET_KEY"] = "test-secret"

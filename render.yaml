@@ -23,7 +23,8 @@ services:
       - { key: ENABLE_EVAL_ENDPOINTS, value: "true" }
       - { key: ENABLE_BACKGROUND_WORKERS, value: "true" }
       - { key: REMINDER_DELAY_S, value: "3600" }
-      - { key: OPTOUT_SCOPE, value: "awb"   # sandbox only; set to "phone" in production }
+      # OPTOUT_SCOPE=awb is sandbox-only (all sandbox NDRs share one phone); use "phone" in production.
+      - { key: OPTOUT_SCOPE, value: "awb" }
       - { key: CORS_ORIGINS, value: "*" }
 
   - type: web
