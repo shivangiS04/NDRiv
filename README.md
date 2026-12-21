@@ -65,6 +65,8 @@ cd backend && .venv/bin/python -m pytest tests -q                    # 34 unit/i
 Reports land in `evaluation/reports/`. See [docs/evaluation.md](docs/evaluation.md) for results **and honest limitations** (the rules were developed against these 300 conversations, so offline numbers are not a held-out estimate).
 
 ## Deployment
+**Live:** console https://ndr-console.onrender.com · backend/eval API https://ndr-backend.onrender.com (`/health`). Deployed on Render's free plan with Render Postgres: services sleep after ~15 min idle (first request then takes ~1 min) and the reminder scheduler only runs while awake; use `starter` plans (as in the Blueprint) for always-on.
+
 `render.yaml` is a Render Blueprint (Postgres + backend + console, always-on `starter` plans because the reminder scheduler needs a live process): Dashboard → New → Blueprint → this repo; set `TMS_API_KEY` on the backend and the *same* `OPS_API_TOKEN` on both services. Migrations run on container start. Required env: see `.env.example`. Health: `GET /health`.
 
 ## Limitations
