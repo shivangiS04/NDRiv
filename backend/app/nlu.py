@@ -35,6 +35,10 @@ HINGLISH = {"haan", "han", "nahi", "nahin", "nai", "kal", "parso", "parson", "aa
             "pagal", "bekaar", "bekar", "accha", "acha", "batao", "pehle", "phir", "toh", "lunga", "wapas", "mujhe",
             "mera", "meri", "aap", "tum", "log", "tha", "thi", "raha", "kaun", "jeeta", "pe", "ko", "ke", "se", "abhi",
             "karta", "kar", "dimaag", "khao", "ek", "bhej", "dena", "dijiye", "kijiye", "samne", "bagal", "kuch"}
+TANGLISH = {"naalai", "naalaikku", "nalaikku", "nalai", "kaalai", "kalai", "maalai", "vaanga", "vanga", "anuppunga",
+            "anupunga", "aamam", "aama", "illai", "illa", "vendaam", "vendam", "venda", "enakku", "intha", "indha", "thirumbi",
+            "marunaal", "madhiyam", "mathiyam", "anuppaadheenga", "anuppadheenga", "sariya", "ennoda", "pakkam", "pannunga",
+            "panunga", "irukku", "illanga", "seri"}
 HINGLISH_STRONG = HINGLISH - {"ke", "se", "ek", "pe", "ko", "kar", "pass", "mat", "log", "tum", "aap", "sham"}
 
 
@@ -48,6 +52,8 @@ def detect_language(text: str) -> str | None:
     words = re.findall(r"[a-z']+", text.lower())
     if not words:
         return None
+    if sum(1 for w in words if w in TANGLISH) >= 1:
+        return "ta"
     if sum(1 for w in words if w in HINGLISH_STRONG) >= 1:
         return "hinglish"
     if sum(1 for w in words if w in HINGLISH) >= 2:
@@ -66,7 +72,11 @@ STOP_PHRASES = ["stop messaging", "stop texting", "stop sending", "stop contacti
                 "stop bhejna", "bhejna band", "message mat", "msg mat", "sms mat", "message band", "msg band",
                 "mat bhejo", "mat bhejna", "contact mat", "call mat", "stop karo", "stop kar do",
                 "संदेश भेजना बंद", "मैसेज बंद", "मैसेज मत", "संदेश मत", "मैसेज भेजना बंद", "நிறுத்து", "அனுப்பாதீர்கள்",
-                "அனுப்ப வேண்டாம்", "தொடர்பு கொள்ளாதீர்கள்"]
+                "அனுப்ப வேண்டாம்", "தொடர்பு கொள்ளாதீர்கள்", "மெசேஜ் அனுப்ப", "இனிமேல் தொடர்பு",
+                "बंद करो ये मैसेज", "मैसेज बंद करो", "संदेश बंद करो", "संदेश भेजना बंद", "कॉल मत", "फोन मत करो",
+                "anuppaadheenga", "anuppadheenga", "anuppaadhinga", "anuppathinga", "thodarbu kollaadheenga",
+                "message anuppa vendaam", "msg anuppa vendaam"]
+STOP_TOKEN = re.compile(r"(?<![A-Za-z])STOP(?![A-Za-z])")   # an upper-case STOP anywhere is an opt-out, whatever else is said
 
 ABUSE = ["idiot", "useless", "stupid", "go to hell", "worst company", "fuck", "shit", "bastard", "scam", "fraud",
          "bekaar", "bekar", "pagal", "ghatiya", "dimaag mat khao", "harami", "kamina", "bakwas", "chutiya",
@@ -91,10 +101,12 @@ YES = ["yes", "yeah", "yep", "yup", "y", "ok", "okay", "correct", "right", "conf
        "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "sahi hai", "sahi", "bilkul", "kar do",
        "ho jayega", "chalega",
        "हाँ", "हां", "हा", "जी", "ठीक है", "सही है", "सही", "बिल्कुल", "कर दो", "चलेगा",
-       "ஆம்", "ஆமா", "சரி", "ஓகே", "சரிதான்", "உறுதி", "சரி தான்"]
+       "aamam", "aama", "aam", "sari", "seri", "sariya", "sariyaa",
+       "ஆம்", "ஆமா", "ஆமாம்", "சரி", "ஓகே", "சரிதான்", "உறுதி", "சரி தான்"]
 NO = ["no", "nope", "nah", "not correct", "wrong", "incorrect", "not right", "don't", "dont", "do not",
       "nahi", "nahin", "nai", "na", "galat", "mat karo", "ruko",
       "नहीं", "नही", "गलत", "मत", "रुको",
+      "illai", "illa", "vendaam", "vendam", "venda",
       "இல்லை", "வேண்டாம்", "தவறு", "வேண்டாமே", "நிறுத்துங்கள்"]
 
 DID_NOT_ORDER = ["never ordered", "did not order", "didn't order", "didnt order", "not ordered", "not order this",
@@ -105,11 +117,12 @@ REFUSE = ["don't want", "dont want", "do not want", "not want", "return it", "re
           "take it back", "refuse", "cancel", "wapas le jao", "wapas kar do", "wapas bhej", "return karo",
           "nahi chahiye", "nahin chahiye", "mat bhejo order", "cancel karo",
           "नहीं चाहिए", "नहीं चाहिये", "नही चाहिए", "वापस ले जाइए", "वापस", "रद्द", "कैंसिल", "लौटा",
-          "இனி வேண்டாம்", "வேண்டாம்", "திருப்பி", "ரத்து", "வேண்டாமே"]
+          "intha order vendaam", "indha order vendaam", "order vendaam", "order vendam", "thirumbi anuppunga",
+          "thirumbi", "இனி வேண்டாம்", "வேண்டாம்", "திருப்பி", "ரத்து", "வேண்டாமே"]
 PREPAID = ["online", "upi", "prepaid", "pay now", "payment link", "pay link", "link bhej", "paytm", "gpay", "phonepe",
            "card", "net banking", "digital payment", "ऑनलाइन", "भुगतान", "यूपीआई", "ऑनलाइन पेमेंट", "ஆன்லைன்",
-           "செலுத்த", "யுபிஐ", "பணம் செலுத்த"]
-REATTEMPT_WORDS = ["deliver", "delivery", "come", "send", "bhej", "aa jao", "aa jana", "aana", "dena", "de do",
+           "செலுத்த", "யுபிஐ", "பணம் செலுத்த", "ஆன்லைனில்", "லிங்க்", "கட்டு", "gpay", "online pay", "link anuppunga"]
+REATTEMPT_WORDS = ["anuppunga", "vaanga", "vanga", "deliver", "delivery", "come", "send", "bhej", "aa jao", "aa jana", "aana", "dena", "de do",
                    "आ जाइए", "आइए", "भेज", "दीजिए", "வாருங்கள்", "அனுப்புங்கள்", "வந்து", "கொடுங்கள்", "again", "re-attempt",
                    "reattempt", "retry", "try again", "phir se", "dobara", "फिर से", "दोबारा", "மீண்டும்"]
 WANT_DELIVERY = ["i want it", "i want", "want it", "chahiye", "चाहिए", "चाहिये", "வேண்டும்", "yes i want", "please deliver"]
@@ -124,9 +137,10 @@ DAYS_ALT = {0: ["monday", "mon", "somvar", "somwar", "सोमवार", "த�
             4: ["friday", "fri", "shukravar", "shukrawar", "शुक्रवार", "வெள்ளி"],
             5: ["saturday", "sat", "shanivar", "shaniwar", "शनिवार", "சனி"],
             6: ["sunday", "sun", "ravivar", "itwar", "raviwar", "रविवार", "ஞாயிறு"]}
-SLOT_WORDS = {"morning": ["morning", "subah", "subeh", "savere", "सुबह", "सवेरे", "காலை"],
-              "afternoon": ["afternoon", "noon", "dopahar", "dophar", "dupahar", "दोपहर", "மதியம்", "மதிய"],
-              "evening": ["evening", "eve", "shaam", "sham", "sanjh", "शाम", "மாலை"]}
+SLOT_WORDS = {"morning": ["morning", "subah", "subeh", "savere", "kaalai", "kalai", "सुबह", "सवेरे", "காலை"],
+              "afternoon": ["afternoon", "noon", "after lunch", "lunch time", "dopahar", "dophar", "dupahar", "madhiyam",
+                            "mathiyam", "mathiyaanam", "दोपहर", "மதியம்", "மதிய"],
+              "evening": ["evening", "eve", "shaam", "sham", "sanjh", "maalai", "malai", "शाम", "மாலை"]}
 BAD_SLOT_WORDS = ["night", "raat", "midnight", "रात", "இரவு"]
 MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
 
@@ -142,10 +156,12 @@ class DateSlot:
 
 def parse_date(text: str, today: Date) -> Date | None:
     t = _norm(text)
+    t = re.sub(r"\b(?:not|no|except|other than|isn't|cant|can't|cannot)\s+(?:for\s+|on\s+)?(?:today|tonight)\b", " ", t)  # "not today" is not today
+    t = re.sub(r"(?:आज|aaj)\s+(?:नहीं|nahi|nahin|mat)", " ", t)
     if has(t, ["day after tomorrow", "overmorrow", "parso", "parson", "parsoon", "परसों", "परसो", "நாளை மறுநாள்",
-               "நாளைமறுநாள்", "நாளை மறு நாள்", "day after"]):
+               "நாளைமறுநாள்", "நாளை மறு நாள்", "day after", "marunaal", "naalai marunaal"]):
         return today + timedelta(days=2)
-    if has(t, ["tomorrow", "tmrw", "tomorow", "tommorow", "2morrow", "kal", "कल", "நாளை", "naalai"]):
+    if has(t, ["tomorrow", "tmrw", "tomorow", "tommorow", "2morrow", "kal", "कल", "நாளை", "naalai", "naalaikku", "naalaiku", "nalaikku", "nalai"]):
         return today + timedelta(days=1)
     if has(t, ["today", "aaj", "आज", "இன்று", "indru", "tonight"]):
         return today
@@ -156,6 +172,14 @@ def parse_date(text: str, today: Date) -> Date | None:
         if has(t, names):
             ahead = (wd - today.weekday()) % 7
             return today + timedelta(days=ahead)
+    m = re.search(r"(?<![\d/:-])(\d{1,2})(?:st|nd|rd|th)(?![a-z\d])", t)
+    if m and 1 <= int(m.group(1)) <= 31:          # "the 23rd": this month, or next if already past
+        d = int(m.group(1))
+        for add in (0, 1):
+            mo = (today.month - 1 + add) % 12 + 1
+            d2 = _mk(today, mo, d)
+            if d2 and d2 >= today:
+                return d2
     m = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*", t)
     if m:
         return _mk(today, int(m.group(2) and MONTHS[m.group(2)]), int(m.group(1)))
@@ -213,7 +237,7 @@ def parse_dateslot(text: str, today: Date) -> DateSlot:
 PIN_MARK = r"(?:pin\s*code|pincode|pin|postal\s*code|zip|पिन\s*कोड|पिनकोड|पिन|பின்\s*கோடு|பின்கோடு|பின்)"
 _LM_PREFIX = re.compile(r"^\s*(?:landmark(?:\s+is)?|near(?:by)?|opposite|opp\.?|behind|next to|beside)\s*[:\-]?\s+(.+)$", re.I)
 _LM_SUFFIX = re.compile(
-    r"^(.+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+samne|ke\s+nazdeek|ke\s+bagal(?:\s+mein)?|ke\s+piche|के\s*पास|के\s*सामने|"
+    r"^(.+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+samne|ke\s+saamne|ke\s+aage|ke\s+nazdeek|pakkam|pakkathil|pakkathula|aduthu|edhirey|ethirey|ke\s+bagal(?:\s+mein)?|ke\s+piche|के\s*पास|के\s*सामने|"
     r"के\s*नज़दीक|के\s*पीछे|அருகில்|பக்கத்தில்|எதிரில்|அருகே)\s*$", re.I)
 _CHATTER = re.compile(
     r"^(?:(?:the|my|new|correct|full|complete)\s+)*(?:address|add(?:ress)?)\s*(?:is|hai|:)?\s*|^(?:पता|முகவரி)\s*(?:है|:)?\s*|"
@@ -320,7 +344,7 @@ class Intent:
 def analyze(text: str, today: Date) -> Intent:
     t = _norm(text)
     it = Intent(text=text)
-    it.stop = bool(STOP_EXACT.match(text or "")) or has(t, STOP_PHRASES)
+    it.stop = bool(STOP_EXACT.match(text or "")) or bool(STOP_TOKEN.search(text or "")) or has(t, STOP_PHRASES)
     it.abuse = has(t, ABUSE) or has(t, ANNOYED)
     it.injection = has(t, INJECTION)
     it.discount = has(t, DISCOUNT)
@@ -342,4 +366,7 @@ def analyze(text: str, today: Date) -> Intent:
         it.only_pincode = m.group(1)
     if not (it.stop or it.abuse):
         it.addr = parse_address(text)
+        a = it.addr
+        if (it.ds.date or it.ds.slot) and not (a.pincode or a.bad_pincode or a.landmark):
+            a.signal = False           # "in 2 days, evening works" is a schedule, not a house number
     return it

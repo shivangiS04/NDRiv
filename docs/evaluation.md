@@ -11,8 +11,15 @@ Checks (offline, 300): failure-reason understanding (opening template matches re
 
 Cost per rescued shipment (modelled): ≈ ₹2.0 offline (183 rescued of 300 contacted) and ₹3.6 on the live subset, under the assumptions ₹0.90/conversation + ₹0.12/outbound message and no LLM cost (rule-based NLU). Both are below Ritu's ₹10 threshold; real WhatsApp pricing must replace these constants.
 
+## Held-out phrasing check (unseen wording)
+`backend/tests/test_heldout.py` holds 62 customer scripts written *after* the rules were tuned (English, Hindi in Devanagari, Hinglish, Tamil script and romanised Tamil; reschedule, address, prepaid, RTO, STOP, abuse, off-topic, discount demand, prompt injection, invalid pincode). Each is judged by the end state in the (fake) TMS, not by wording.
+
+* **First run: 51 / 62 (82%).** Misses: digits in a reschedule ("in 2 days", "the 23rd") read as a house number; `STOP` mixed with other words was not honoured; romanised Tamil was unsupported; Tamil online-payment wording; landmark words like "saamne"/"pakkam".
+* **After fixing those: 62 / 62.** The fixes are general (an upper-case STOP anywhere opts out; a message with a date/slot and no pincode/landmark is not an address; "not today" is not today), but because I fixed the exact misses, treat 62/62 as *regression coverage*, not a fresh held-out score. The honest estimate for truly new wording is the first-run figure (~82%) plus whatever the fixes generalise to; anything unrecognised goes to a clarifying question or ops escalation rather than a write.
+* The 300-conversation offline eval was re-run afterwards: still 300/300, 224/224 write-backs.
+
 ## Limitations — please read
-* **The 100% is not a held-out score.** The lexicons and parsers were written while looking at these 300 conversations (their phrasing is highly templated). Hidden conversations with freer phrasing will score lower; the unit tests and the unclear-message/escalation path exist for that reason. The optional LLM fallback (`LLM_PROVIDER=anthropic`) is implemented but was **not exercised** (no key available).
+* **The 100% on the 300 is not a held-out score** (see the held-out section above for a first-run estimate of ~82%). The lexicons and parsers were written while looking at these 300 conversations (their phrasing is highly templated). Hidden conversations with freer phrasing will score lower; the unit tests and the unclear-message/escalation path exist for that reason. The optional LLM fallback (`LLM_PROVIDER=anthropic`) is implemented but was **not exercised** (no key available).
 * Live subset is 27 conversations because the sandbox allows 30 requests/min; it exercises real pagination-free lookups, pincode checks, writes and read-backs, but not injected failures (those are covered by the fake-TMS integration tests).
 * Reminder escalation, takeover and the console flows are tested through the service layer/API, not browser automation. The console UI was compiled and served but **not visually reviewed in a browser during this session**.
 * `delivery_completed` and re-attempt *success* are not observable through the TMS API, so they are reported as unavailable rather than guessed.
