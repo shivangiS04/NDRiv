@@ -57,7 +57,7 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
   }, [a.data, b.data, def.id, searching]);
 
   // auto-open the top item the first time a lane loads, so the desk never opens on an empty pane
-  useEffect(() => { if (!open && items.length) setOpen(items[0].awb); }, [items, open, setOpen]);
+  useEffect(() => { if (!open && !loading && items.length) setOpen(items[0].awb); }, [items, open, loading, setOpen]);
 
   // keyboard: j/k move, / search, t takeover is handled in Workbench via its button; here only navigation
   useEffect(() => {
