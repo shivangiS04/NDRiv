@@ -29,6 +29,8 @@ export function deriveReceipt(d: any) {
   const stamp = rescued ? { text: "RESCUED", tone: "rescue" } : verified && op?.type === "rto" ? { text: "RTO CONFIRMED", tone: "saffron" }
     : conv?.status === "ESCALATED" || conv?.status === "HUMAN_HANDOFF" ? { text: conv.status === "ESCALATED" ? "NEEDS HUMAN" : "HUMAN HAS IT", tone: "handoff" }
     : conv?.status === "OPTED_OUT" ? { text: "OPTED OUT", tone: "faint" } : null;
+  // when a human owns the case (or it is closed) nothing is "in progress" on the AI side: no spinners
+  if (stamp && !rescued) steps.forEach((x) => { if (x.state === "active") x.state = "todo"; });
   return { steps, stamp, rescued };
 }
 

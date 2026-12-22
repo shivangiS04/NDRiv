@@ -198,6 +198,21 @@ async def resume(cid: str, body: Operator):
     return {"status": "resumed"}
 
 
+class CloseBody(Operator):
+    note: str = Field(default="", max_length=200)
+
+
+@router.post("/conversations/{cid}/close")
+async def close_case(cid: str, body: CloseBody):
+    try:
+        await state.svc.close_case(cid, body.operator, body.note)
+    except KeyError:
+        raise HTTPException(404, "unknown conversation")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return {"status": "CLOSED"}
+
+
 @router.post("/sync")
 async def sync(max_pages: int | None = None):
     key = get_settings().tms_api_key

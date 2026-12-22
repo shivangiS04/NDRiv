@@ -800,3 +800,22 @@ class ConversationService:
                 c.assigned_operator = None
                 s.add(OperatorAction(conversation_id=conv_id, operator=operator, action="RESUME"))
                 await s.commit()
+
+    async def close_case(self, conv_id: str, operator: str, note: str = "") -> None:
+        """Operator marks an unresolved conversation as handled/closed. Audited; never counts as a rescue."""
+        async with self.lock(conv_id):
+            ctx = await self.load(conv_id)
+            if ctx.status not in (ConvStatus.ESCALATED, ConvStatus.HUMAN_HANDOFF, ConvStatus.AWAITING_CUSTOMER):
+                raise ValueError("only escalated, handed-off or waiting conversations can be closed")
+            ctx.state.pop("resume", None)
+            ctx.state.pop("last_in", None)
+            ctx.status, ctx.step = ConvStatus.CLOSED, "CLOSED_BY_OPERATOR"
+            ctx.cancel_reminder = True
+            self.ev(ctx, "CASE_CLOSED_BY_OPERATOR", f"OPERATOR:{operator}", status="CLOSED", meta={"note": note[:200]} if note else {})
+            await self.persist(ctx, None)
+            async with self.factory() as s:
+                from .models import OperatorAction
+                c = await s.get(Conversation, conv_id)
+                c.assigned_operator = None
+                s.add(OperatorAction(conversation_id=conv_id, operator=operator, action="CLOSE"))
+                await s.commit()

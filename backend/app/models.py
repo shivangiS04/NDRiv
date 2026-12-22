@@ -230,7 +230,7 @@ class OperatorAction(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
     operator: Mapped[str] = mapped_column(String(80))
-    action: Mapped[str] = mapped_column(String(30))  # TAKEOVER | MESSAGE | RESUME
+    action: Mapped[str] = mapped_column(String(30))  # TAKEOVER | MESSAGE | RESUME | CLOSE
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

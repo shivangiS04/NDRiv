@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
-import { Inbox, Search, Sparkles } from "lucide-react";
+import { CheckSquare, Inbox, Play, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { post, usePoll } from "@/lib/api";
 import Workbench from "./Workbench";
@@ -11,7 +11,7 @@ const LANES: { id: LaneId; label: string; statuses: string[]; sort: string; dot:
   { id: "needs", label: "Needs you", short: "Yours", statuses: ["ESCALATED", "HUMAN_HANDOFF"], sort: "oldest", dot: "bg-risk" },
   { id: "ai", label: "AI working", short: "AI", statuses: ["IN_PROGRESS"], sort: "recent", dot: "bg-info" },
   { id: "waiting", label: "Waiting", short: "Waiting", statuses: ["AWAITING_CUSTOMER"], sort: "oldest", dot: "bg-saffron" },
-  { id: "done", label: "Done", short: "Done", statuses: ["RESOLVED"], sort: "recent", dot: "bg-rescue" },
+  { id: "done", label: "Done", short: "Done", statuses: ["RESOLVED", "CLOSED"], sort: "recent", dot: "bg-rescue" },
   { id: "backlog", label: "Backlog", short: "Backlog", statuses: ["NOT_CONTACTED"], sort: "oldest", dot: "bg-faint" },
 ];
 
@@ -22,7 +22,7 @@ function laneCount(id: LaneId, o: any) {
     case "needs": return (c.ESCALATED || 0) + (c.HUMAN_HANDOFF || 0);
     case "ai": return c.IN_PROGRESS || 0;
     case "waiting": return c.AWAITING_CUSTOMER || 0;
-    case "done": return c.RESOLVED || 0;
+    case "done": return (c.RESOLVED || 0) + (c.CLOSED || 0);
     case "backlog": return Math.max(0, o.ndr_events - Object.values<number>(c).reduce((a, b) => a + b, 0));
   }
 }
@@ -32,6 +32,10 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
   const [q, setQ] = useState("");
   const [mobileDetail, setMobileDetail] = useState(false);
   const [openRow, setOpenRow] = useState<any>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Record<string, string>>({}); // conversation_id -> status
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState("");
   const search = useRef<HTMLInputElement>(null);
 
   // default lane: whatever needs a human, else the busiest live lane. Zero clicks to the first conversation.
@@ -53,8 +57,27 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
     const rows = [...(a.data?.items || []), ...(b.data?.items || [])];
     // humans first: ESCALATED (nobody has it) above HUMAN_HANDOFF, then longest-waiting first
     const rank = (r: any) => (r.conversation_status === "ESCALATED" ? 0 : r.conversation_status === "HUMAN_HANDOFF" ? 1 : 2);
-    return def.id === "needs" && !searching ? rows.sort((x, y) => rank(x) - rank(y) || +new Date(x.last_activity) - +new Date(y.last_activity)) : rows;
+    if (searching || !def.statuses[1]) return rows;
+    return def.id === "needs" ? rows.sort((x, y) => rank(x) - rank(y) || +new Date(x.last_activity) - +new Date(y.last_activity))
+      : rows.sort((x, y) => +new Date(y.last_activity) - +new Date(x.last_activity));
   }, [a.data, b.data, def.id, searching]);
+
+  const canBulk = ["needs", "waiting"].includes(def.id) && !searching;
+  useEffect(() => { setSelecting(false); setPicked({}); setBulkMsg(""); }, [lane, q]);
+  const toggle = (r: any) => setPicked((p) => { const n = { ...p }; if (n[r.conversation_id]) delete n[r.conversation_id]; else n[r.conversation_id] = r.conversation_status; return n; });
+  const pickedIds = Object.keys(picked);
+  const handoffIds = pickedIds.filter((id) => picked[id] === "HUMAN_HANDOFF");
+  const bulk = async (kind: "close" | "resume") => {
+    const ids = kind === "close" ? pickedIds : handoffIds;
+    if (!ids.length) return;
+    if (kind === "close" && !window.confirm(`Close ${ids.length} case${ids.length > 1 ? "s" : ""}? They leave your queue and are logged as closed by ${localStorage.getItem("operator") || "operator"}. Nothing is written to the TMS.`)) return;
+    setBulkBusy(true); setBulkMsg("");
+    const operator = localStorage.getItem("operator") || "operator";
+    let ok = 0, fail = 0;
+    for (const id of ids) { try { await post(`conversations/${id}/${kind}`, { operator, ...(kind === "close" ? { note: "bulk clean-up from desk" } : {}) }); ok++; } catch { fail++; } }
+    setBulkBusy(false); setPicked({}); setSelecting(false); setBulkMsg(`${kind === "close" ? "Closed" : "Resumed AI on"} ${ok}${fail ? `, ${fail} failed` : ""}`);
+    a.refresh(); b.refresh(); setOpen(null);
+  };
 
   // auto-open the top item the first time a lane loads, so the desk never opens on an empty pane
   useEffect(() => { if (!open && !loading && items.length) setOpen(items[0].awb); }, [items, open, loading, setOpen]);
@@ -96,6 +119,15 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
               {on && <motion.span layoutId="lane-underline" className="absolute inset-x-2 -bottom-px h-0.5 rounded bg-saffron" />}</button>);
           })}</div>
         </div>
+        {canBulk && items.length > 0 && (
+          <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs">
+            {selecting ? <><span className="text-muted">{pickedIds.length} selected</span>
+              <span className="flex items-center gap-1.5">
+                <button className="text-muted hover:text-fg" onClick={() => setPicked(Object.fromEntries(items.filter((r) => r.conversation_id).map((r) => [r.conversation_id, r.conversation_status])))}>All</button>
+                <button className="rounded p-1 text-muted hover:text-fg" aria-label="Cancel selection" onClick={() => { setSelecting(false); setPicked({}); }}><X size={13} /></button></span></>
+              : <><span className="text-muted">{bulkMsg || "Clean up handled cases in bulk"}</span>
+                <button className="flex items-center gap-1 text-saffron hover:underline" onClick={() => { setSelecting(true); setBulkMsg(""); }}><CheckSquare size={13} />Select</button></>}
+          </div>)}
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {loading ? <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[74px]" />)}</div>
             : a.error ? <ErrorBox msg={a.error} />
@@ -106,8 +138,13 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
           {!loading && openRow && openRow.awb === open && !items.some((r) => r.awb === open) && !searching && (
             <div className="mb-2"><div className="px-1 pb-1 text-[10px] font-medium uppercase tracking-widest text-faint">Viewing · now in another lane</div>
               <Row r={openRow} active busy={false} onClick={() => {}} onStart={() => {}} /></div>)}
-          {!loading && !a.error && items.map((r) => <Row key={r.awb} r={r} active={r.awb === open} busy={busy === r.awb} onClick={() => { setOpen(r.awb); setMobileDetail(true); }} onStart={() => start(r.awb)} />)}
+          {!loading && !a.error && items.map((r) => <Row key={r.awb} r={r} active={r.awb === open} busy={busy === r.awb} selecting={selecting} checked={!!picked[r.conversation_id]} onClick={() => (selecting && r.conversation_id ? toggle(r) : (setOpen(r.awb), setMobileDetail(true)))} onStart={() => start(r.awb)} />)}
         </div>
+        {selecting && pickedIds.length > 0 && (
+          <div className="flex items-center gap-2 border-t border-line bg-raised px-3 py-2">
+            <Button variant="danger" disabled={bulkBusy} onClick={() => bulk("close")}>Close {pickedIds.length}</Button>
+            {handoffIds.length > 0 && <Button variant="outline" disabled={bulkBusy} onClick={() => bulk("resume")}><Play size={13} />Resume AI ({handoffIds.length})</Button>}
+          </div>)}
         <div className="flex items-center gap-3 border-t border-line px-3 py-2 text-[11px] text-faint"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>t</kbd> take over</span><span><kbd>⌘K</kbd> anything</span></div>
       </div>
       {/* workbench */}
@@ -119,7 +156,7 @@ export default function Desk({ scope, overview, open, setOpen, laneHint }: { sco
   );
 }
 
-function Row({ r, active, busy, onClick, onStart }: { r: any; active: boolean; busy: boolean; onClick: () => void; onStart: () => void }) {
+function Row({ r, active, busy, onClick, onStart, selecting, checked }: { r: any; active: boolean; busy: boolean; onClick: () => void; onStart: () => void; selecting?: boolean; checked?: boolean }) {
   const mins = ageMin(r.last_activity);
   const hot = (r.conversation_status === "ESCALATED") || (r.conversation_status === "AWAITING_CUSTOMER" && mins > 60);
   const age = mins < 1 ? "now" : mins < 60 ? `${Math.floor(mins)}m` : mins < 1440 ? `${Math.floor(mins / 60)}h` : `${Math.floor(mins / 1440)}d`;
@@ -127,9 +164,9 @@ function Row({ r, active, busy, onClick, onStart }: { r: any; active: boolean; b
   return (
     <motion.div layout="position" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} tabIndex={0} aria-current={active}
       onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()}
-      className={`group mb-1.5 cursor-pointer rounded-xl border p-3 transition ${active ? "border-saffron/50 bg-raised shadow-[0_0_0_1px_rgba(255,157,46,.25)]" : "border-transparent hover:border-line hover:bg-raised/60"}`}>
+      className={`group mb-1.5 cursor-pointer rounded-xl border p-3 transition ${checked ? "border-saffron/50 bg-saffron/5" : ""} ${active && !selecting ? "border-saffron/50 bg-raised shadow-[0_0_0_1px_rgba(255,157,46,.25)]" : "border-transparent hover:border-line hover:bg-raised/60"}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[13px] font-medium">{r.awb}</span>
+        <span className="flex items-center gap-2 font-mono text-[13px] font-medium">{selecting && <input type="checkbox" readOnly checked={!!checked} aria-label={`Select ${r.awb}`} className="h-3.5 w-3.5" />}{r.awb}</span>
         <span className={`tnum font-mono text-[11px] ${hot ? "font-semibold text-risk" : "text-faint"}`}>{age}</span></div>
       <div className="mt-0.5 truncate text-xs text-muted">{r.customer} · {r.brand}</div>
       <div className="mt-2 flex items-center gap-1.5">

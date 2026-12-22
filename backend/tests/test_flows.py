@@ -225,3 +225,17 @@ async def test_optout_scope_sandbox_shared_phone_does_not_block_other_customer(t
         assert msgs2 == []
     finally:
         get_settings().optout_scope = "awb"
+
+
+async def test_operator_can_close_a_handed_off_case_without_counting_a_rescue(tms):
+    awb, cid, _ = await start(tms)
+    await state.svc.takeover(cid, "fatima")
+    await state.svc.close_case(cid, "fatima", "customer called the desk")
+    async with SessionLocal() as s:
+        c = await s.get(Conversation, cid)
+        ev = (await s.execute(select(TimelineEvent.event_type).where(TimelineEvent.shipment_id == c.shipment_id))).scalars().all()
+        ops = (await s.execute(select(TMSOperation))).scalars().all()
+    assert c.status.value == "CLOSED" and c.assigned_operator is None and c.outcome != "RESCHEDULE_REQUESTED"
+    assert "CASE_CLOSED_BY_OPERATOR" in ev and not ops  # audited, nothing written to the TMS
+    with pytest.raises(ValueError):  # already closed
+        await state.svc.close_case(cid, "fatima")

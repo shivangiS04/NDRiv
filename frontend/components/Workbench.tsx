@@ -43,9 +43,10 @@ export default function Workbench({ awb, onBack, onSummary }: { awb: string; onB
   const [optimistic, setOptimistic] = useState<{ text: string; side: "cust" | "op" }[]>([]);
   const [demoOpen, setDemoOpen] = useState(true);
   const [showAllTl, setShowAllTl] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { setOperator(localStorage.getItem("operator") || "operator"); }, []);
-  useEffect(() => { setOptimistic([]); setErr(null); setText(""); setSim(""); }, [awb]);
+  useEffect(() => { setOptimistic([]); setErr(null); setText(""); setSim(""); setConfirmClose(false); }, [awb]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [d?.messages?.length, optimistic.length, thinking]);
 
   const conv = d?.conversation;
@@ -94,6 +95,11 @@ export default function Workbench({ awb, onBack, onSummary }: { awb: string; onB
           </div>
           <p className="mt-0.5 truncate text-xs text-muted">{d ? `${d.shipment.brand} · order ${d.shipment.order_ref} · ${d.shipment.payment_mode} ₹${d.shipment.cod_amount}` : " "}</p>
         </div>
+        {cid && ["ESCALATED", "HUMAN_HANDOFF", "AWAITING_CUSTOMER"].includes(conv.status) && (confirmClose
+          ? <span className="flex items-center gap-1.5 text-xs"><span className="text-muted">Close this case?</span>
+              <Button variant="danger" disabled={busy} onClick={() => act(async () => { await post(`conversations/${cid}/close`, { operator }); setConfirmClose(false); })}>Close</Button>
+              <Button variant="ghost" onClick={() => setConfirmClose(false)}>Keep</Button></span>
+          : <Button variant="ghost" title="Mark as handled. Nothing is written to the TMS; logged to the audit trail." onClick={() => setConfirmClose(true)}>Close case</Button>)}
         {cid && !optedOut && !finished && (handoff
           ? <Button variant="outline" disabled={busy} onClick={() => act(() => post(`conversations/${cid}/resume`, { operator }))}><Play size={14} />Resume AI</Button>
           : <Button variant="handoff" data-takeover disabled={busy} onClick={() => act(() => post(`conversations/${cid}/takeover`, { operator }))}><Hand size={14} />Take over<kbd className="ml-1 hidden !border-ink/20 sm:inline !bg-ink/10 !text-ink/70">T</kbd></Button>)}

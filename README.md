@@ -4,6 +4,22 @@ AI-assisted recovery of failed cash-on-delivery shipments. The system ingests ND
 
 > Built for the India AI Open Challenge Round 2 (Forward Deployed Engineer). Evidence-based notes: [docs/discovery.md](docs/discovery.md).
 
+## The console: Rescue Desk
+
+Built for NDR desk agents: one split-pane workspace instead of seven tabs. Design rationale: [docs/ux-redesign.md](docs/ux-redesign.md).
+
+| | |
+|---|---|
+| ![Rescued conversation with verified receipt](docs/img/desk-rescued.png) | ![Escalated conversation with reason](docs/img/desk-escalated.png) |
+| **Rescue Receipt**: six steps from "delivery failed" to "TMS read-back verified"; the RESCUED stamp only appears on verified state. | **Human handoff**: triage lanes put "Yours" first; the banner says *why* the AI escalated; take over with `T`; close handled cases (single or bulk). |
+
+* **Desk lanes:** Yours · AI · Waiting · Done · Backlog, live counts, oldest-first. `j`/`k` move, `/` search, `⌘K` command palette (jump to any AWB, run demo scenarios, sync).
+* **Pulse bar:** modelled RTO freight avoided (rescued × ₹175, midpoint of the ₹150–200 in `docs/discovery.md`), live funnel, avg resolve time, cost per rescue.
+* **Demo in one click:** *Simulate failed delivery* creates a real NDR in the TMS sandbox and starts the conversation.
+* **Closing a case** (`POST /api/ops/conversations/{id}/close`) is audited, writes nothing to the TMS and never counts as a rescue.
+
+*Screenshots are from a local run against the in-repo fake TMS.*
+
 ## Architecture
 
 ```
@@ -35,7 +51,7 @@ Next.js console ──(server-side proxy adds ops token)──► /api/ops/*
 | Console | `frontend/` |
 | Evaluation harness | `evaluation/` |
 
-Deviations from the suggested stack: tables are created by Alembic (`backend/migrations`) with `create_all` as a safety net; UI components are hand-written shadcn-style (Tailwind + lucide) instead of running the shadcn CLI; charts are plain CSS bars (no chart dependency). The chat channel is a **simulated WhatsApp-style gateway** (messages are persisted and returned via the API) because no BSP credentials exist.
+Deviations from the suggested stack: tables are created by Alembic (`backend/migrations`) with `create_all` as a safety net; UI components are hand-written (Tailwind + lucide + framer-motion) instead of running the shadcn CLI; charts are plain CSS/SVG (no chart dependency). The chat channel is a **simulated WhatsApp-style gateway** (messages are persisted and returned via the API) because no BSP credentials exist.
 
 ## Key design decisions
 * **Never double-book.** Every logical write has one stable `Idempotency-Key` (`sha256(awb, ndr_id, op, payload)`) and one DB row (unique constraint). Intent is committed *before* the write; a conditional `UPDATE … WHERE status IN (PENDING,RETRYABLE)` claims it so concurrent workers can't both execute it. After any timeout/5xx the shipment is **read back and compared** before anything is re-sent (same key). "Done" is only said after a GET shows the intended state.
@@ -50,7 +66,7 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/alembic upgrade head && .venv/bin/uvicorn app.main:app --port 8000      # API + workers
 cd ../frontend && npm i && BACKEND_URL=http://localhost:8000 OPS_API_TOKEN=dev-ops-token npm run dev   # console on :3000
 ```
-Or `docker compose up --build`. In the console open **System Health → Sync NDR feed**, then **NDR Queue → Start** on a shipment and chat as the customer.
+Or `docker compose up --build`. In the console open **System → Sync NDR feed** (or just press **Simulate failed delivery** in the header), then tap a language chip under *Play the customer* and watch the Rescue Receipt complete.
 
 ## Evaluation endpoints (fixed contract)
 `POST /api/eval/conversations` `{"awb","tms_api_key"}` → `{"conversation_id","messages":[{"text"}]}`

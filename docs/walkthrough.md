@@ -4,11 +4,11 @@
 |---|---|---|
 | 0–2 | Problem & discovery | `docs/discovery.md`: 2,000 NDR events, 5 reason codes, the ₹150–200 RTO cost, and the probed fact that **a different Idempotency-Key double-books a courier**. |
 | 2–5 | Architecture | README diagram. Rule-first NLU + policy engine decide; `OperationManager` writes; the LLM is optional and cannot act. Postgres/SQLite, per-conversation lock, Alembic. |
-| 5–7 | NDR ingestion | System Health → *Sync NDR feed*. Paginated (50/page), 26 req/min limiter (limit is 30), upsert on `ndr_id` ⇒ duplicate webhook/poll events are no-ops (`tests/test_tms.py::test_duplicate_webhook_and_poll_events`). |
-| 7–11 | Live conversation | Queue → *Start* on a Tamil/Hindi NDR. Reply "நாளை மாலை" → confirmation prompt (nothing written yet) → "ஆம்" → TMS write → read-back → "done". Then Hinglish, wrong pincode (`41102` rejected before any write, `GET /v1/pincodes` before address write), abuse, STOP. |
-| 11–12 | Structured outcome | Conversation panel: JSON outcome, `tms_verified` flag, masked address. |
+| 5–7 | NDR ingestion | System → *Sync NDR feed*. Paginated (50/page), 26 req/min limiter (limit is 30), upsert on `ndr_id` ⇒ duplicate webhook/poll events are no-ops (`tests/test_tms.py::test_duplicate_webhook_and_poll_events`). |
+| 7–11 | Live conversation | Header → *Simulate failed delivery* (or Desk → Backlog → *Rescue*) on a Tamil/Hindi NDR; use the language chips under *Play the customer*. Reply "நாளை மாலை" → confirmation prompt (nothing written yet) → "ஆம்" → TMS write → read-back → "done". Then Hinglish, wrong pincode (`41102` rejected before any write, `GET /v1/pincodes` before address write), abuse, STOP. |
+| 11–12 | Structured outcome | Right-hand pane: **Rescue Receipt** (six verified steps), *What the AI understood* (outcome + raw JSON, `tms_verified` flag), masked customer details. |
 | 12–14 | Lost-response demo | `pytest tests/test_tms.py -k lost_write -s`: TMS applies the write, response is lost → op goes `UNKNOWN → RECONCILING`, state read back, `CONFIRMED` **with exactly one write call and one timeline entry**. |
-| 14–16 | Console + takeover | Take over (AI paused, inbound messages stored), operator message, Resume AI; STOP still overrides takeover. |
+| 14–16 | Console + takeover | Desk → *Yours* lane (escalation banner says why), press `T` to take over (AI paused, inbound messages stored), operator message, Resume AI or *Close case* (audited, no TMS write); bulk *Select → Close* for clean-up; STOP still overrides takeover. |
 | 16–17 | Safety & privacy | Masked UI, `Reveal PII`, scrubbed logs, encrypted PII, no promises, prompt-injection test. |
 | 17–19 | Evaluation | `evaluation/run.py`: 300 gold conversations; per-language/per-reason; *state the limitation: rules were developed against this set*. |
 | 19–20 | Trade-offs & rollout | See below. |
