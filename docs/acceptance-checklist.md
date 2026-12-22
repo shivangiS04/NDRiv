@@ -13,7 +13,7 @@ Status legend: PASS = exercised by an executed test/run (evidence given) · PART
 | M4 Verified write-back + timeline | `ops.py`, `timeline.py` | Live sandbox eval 27/27 state matches gold; timeline events asserted in tests | PASS |
 | M5 Console: dashboard, queue, detail, takeover, analytics, system health, brand settings | `frontend/`, `api_ops.py` | `next build` + type-check succeed; ops endpoints exercised via proxy (overview, shipments, sync); takeover/resume/operator-message via service tests | PARTIAL (UI not visually reviewed in a browser; no browser automation) |
 | M6 PII masking, STOP, safety policies | `pii.py`, `agent.py`, `policy.py` | `test_stop_*`, `test_logs_do_not_leak_pii`, discount/injection tests, eval PII checks | PASS |
-| G1 Evaluation harness (300 conv) | `evaluation/` | offline 300/300, live 27/27 | PASS (not held-out) |
+| G1 Evaluation harness (300 conv) | `evaluation/` | offline 300/300; live sandbox 27/27; deployed service over public HTTPS 279/279 scored (224/224 TMS write-backs), after a harness date fix, 21 no-reply cases measured offline only | PASS (not held-out) |
 | G2 Brand configuration | `policy.py`, Brand Settings UI, `PUT /api/ops/brands/{id}` | Policy narrowing enforced in code; no dedicated automated test for brand edits | PARTIAL |
 | Bonus 1 Pincode serviceability | `agent._address_next` calls `GET /v1/pincodes` before any address write | `test_unserviceable_pincode_not_written`, live eval address cases | PASS |
 | Bonus 2 Hindi/Tamil scripts | `templates.py` | `test_hindi_tamil_hinglish_languages`, eval language checks | PASS |

@@ -11,6 +11,15 @@ Checks (offline, 300): failure-reason understanding (opening template matches re
 
 Cost per rescued shipment (modelled): ≈ ₹2.0 offline (183 rescued of 300 contacted) and ₹3.6 on the live subset, under the assumptions ₹0.90/conversation + ₹0.12/outbound message and no LLM cost (rule-based NLU). Both are below Ritu's ₹10 threshold; real WhatsApp pricing must replace these constants.
 
+## Full 300-conversation run against the deployed service (public HTTPS)
+
+`python evaluation/run.py --mode http --base-url https://ndr-backend.onrender.com` drives every conversation through the public eval endpoints, reads the outcome through the token-protected ops API, and checks the real sandbox TMS state before and after each conversation.
+
+- **Run 1** (reports `report_http_run1.*`): 300 conversations, 20 skipped (no-reply cases: the deployed reminder delay is 1 h, so reminder/escalation is measured offline only). 237/280 passed. The 43 failures were harness or environment artifacts, not agent errors: 39 re-attempt cases from CONV166 on had expected dates computed from the run's start date, but the run crossed midnight IST, so the live backend's "tomorrow" was a day later; 4 conversations (CONV181-184) hit read timeouts while the laptop running the harness slept.
+- **Fix:** the harness now computes the expected date per conversation. **Re-run** of exactly those 43 (`report_http_rerun.*`): 42/42 correct, 1 skipped (no-reply).
+- **Combined:** all 279 scored conversations correct (action and TMS state), 224/224 write-backs verified against the real TMS, 100% on every safety check (confirmation before write, single STOP ack and silence after, no discount/refund promise, no fabricated link, no phone numbers in replies, bad pincode never written). 21 no-reply conversations not scored live.
+- Not measured in this mode: opening-reason match (needs internal state) and reminder timing. As with the offline run, the rules were developed against these 300 conversations, so this is not a held-out estimate; see the held-out section above.
+
 ## Held-out phrasing check (unseen wording)
 `backend/tests/test_heldout.py` holds 62 customer scripts written *after* the rules were tuned (English, Hindi in Devanagari, Hinglish, Tamil script and romanised Tamil; reschedule, address, prepaid, RTO, STOP, abuse, off-topic, discount demand, prompt injection, invalid pincode). Each is judged by the end state in the (fake) TMS, not by wording.
 

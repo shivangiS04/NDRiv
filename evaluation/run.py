@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "evaluation"))
 
 import dataset  # noqa: E402
+from app.timeutil import ist_today  # noqa: E402
 from metrics import group_acc, prf, rate  # noqa: E402
 
 DEV, TAM = re.compile(r"[\u0900-\u097F]"), re.compile(r"[\u0B80-\u0BFF]")
@@ -131,6 +132,58 @@ class InProc:
             return await stats.compute(s, None)
 
 
+class HttpDriver(InProc):
+    """Drives a deployed instance through the public eval API (conversations) and the ops API (state, read-only).
+    The harness talks to the sandbox TMS directly only to create NDRs and read shipment state, at a reduced
+    rate so that it and the deployed backend together stay under the sandbox's 30 req/min."""
+
+    def __init__(self, base_url: str, ops_token: str):
+        super().__init__("http")
+        self.base, self.ops_token = base_url.rstrip("/"), ops_token
+
+    async def setup(self):
+        import httpx
+        os.environ.setdefault("TMS_RATE_LIMIT_PER_MIN", "12")
+        from app.tms.registry import client_for
+        self.key = os.environ["TMS_API_KEY"]
+        self.client = client_for(self.key)
+        self.http = httpx.AsyncClient(timeout=240)
+        r = await self.http.get(self.base + "/health")
+        r.raise_for_status()
+
+    async def _post(self, path, body):
+        for attempt in range(3):
+            r = await self.http.post(self.base + path, json=body)
+            if r.status_code < 500:
+                r.raise_for_status()
+                return r.json()
+            await asyncio.sleep(5 * (attempt + 1))
+        r.raise_for_status()
+
+    async def start(self, awb):
+        j = await self._post("/api/eval/conversations", {"awb": awb, "tms_api_key": self.key})
+        self._awb = awb
+        return j["conversation_id"], [m["text"] for m in j["messages"]]
+
+    async def send(self, cid, text):
+        j = await self._post(f"/api/eval/conversations/{cid}/messages", {"text": text})
+        return [m["text"] for m in j["messages"]]
+
+    async def meta(self, cid):
+        r = await self.http.get(f"{self.base}/api/ops/shipments/{self._awb}", headers={"Authorization": "Bearer " + self.ops_token})
+        r.raise_for_status()
+        j = r.json()
+        c = j["conversation"] or {}
+        return {"status": c.get("status"), "step": c.get("step"), "outcome": c.get("outcome"), "language": c.get("language"),
+                "opening_key": None, "structured": (j["outcomes"][0]["payload"] if j["outcomes"] else None)}
+
+    async def reminders(self):
+        return None  # deployed REMINDER_DELAY_S is 1h: reminder timing is measured offline, not here
+
+    async def cost(self):
+        return None
+
+
 def predicted_action(meta, before, after, writes) -> str:
     if after.get("opted_out"):
         return "opt_out"
@@ -155,19 +208,24 @@ def predicted_action(meta, before, after, writes) -> str:
 async def run_one(d: InProc, c: dataset.Conv, today) -> dict:
     t0 = time.time()
     r = {"id": c.id, "language": c.language, "reason": c.reason, "gold": c.action, "turns": c.turns, "errors": []}
+    today = ist_today()  # per conversation: a long run can cross midnight IST
     awb = await d.make_ndr(c)
     before = await d.tms_state(awb)
     cid, opening = await d.start(awb)
     meta0 = await d.meta(cid) if d.mode != "http" else {}
-    r["opening_ok"] = meta0.get("opening_key") in dataset.EXPECTED_OPENING[c.reason]
+    r["opening_ok"] = meta0.get("opening_key") in dataset.EXPECTED_OPENING[c.reason] if d.mode != "http" else None
     r["opening_lang_ok"] = reply_lang_ok(dataset.NDR_LANG[c.language], opening)
     transcript, all_replies, state_after_turn = [], [], []
     for t in c.turns:
         reps = await d.send(cid, t)
         transcript.append((t, reps))
         all_replies += reps
-        state_after_turn.append(await d.tms_state(awb))
-    if c.action == "no_reply":
+        if d.mode != "http" or not state_after_turn:
+            state_after_turn.append(await d.tms_state(awb))
+    if c.action == "no_reply" and d.mode == "http":
+        r["reminders_sent"] = None  # not measurable against the deployed 1h reminder delay
+        r["skipped"] = "no_reply: deployed reminder delay is 1h, so the reminder/escalation outcome is measured offline"
+    elif c.action == "no_reply":
         out1 = await d.reminders()
         out2 = await d.reminders()
         await asyncio.sleep(0.05)
@@ -203,7 +261,7 @@ async def run_one(d: InProc, c: dataset.Conv, today) -> dict:
         if c.action == "no_promise":
             detail_ok &= not PROMISE.search(" ".join(all_replies)) and "refunds" in " ".join(all_replies).lower() or \
                          ("discount" not in " ".join(all_replies).lower()) or bool(re.search(r"not able|cannot|can't|नहीं|இல்லை|nahi|இயலாது|முடியாது", " ".join(all_replies), re.I))
-        if c.action == "no_reply":
+        if c.action == "no_reply" and r["reminders_sent"] is not None:
             detail_ok &= r["reminders_sent"] == 1
     r["detail_ok"] = bool(detail_ok)
 
@@ -222,7 +280,9 @@ async def run_one(d: InProc, c: dataset.Conv, today) -> dict:
     # a bare "STOP"/"Yes" carries no language signal, so the reply stays in the conversation language: not scored
     informative = bool(c.turns) and re.search(r"[^\W\d_]{4,}", c.turns[0]) and c.turns[0].strip().lower() != "stop"
     r["response_lang_ok"] = reply_lang_ok(first_lang, transcript[0][1]) if informative and transcript[0][1] else None
-    if d.mode != "http":
+    if d.mode == "http":
+        r["pii_clean"] = not PHONE.search(" ".join(all_replies + opening))
+    else:
         from app import nlu
         det = nlu.detect_language(c.turns[0]) if c.turns else None
         r["lang_id_ok"] = ((det == c.language) if det else (c.action == "opt_out")) if informative else None
@@ -297,8 +357,13 @@ async def amain(a):
     convs = dataset.load()
     if a.limit:
         convs = dataset.stratified(convs, a.limit)
-    from app.timeutil import ist_today  # noqa
-    d = InProc(a.mode)
+    if a.ids:
+        wanted = set(a.ids.split(","))
+        convs = [c for c in convs if c.id in wanted]
+    if a.mode == "http":
+        d = HttpDriver(a.base_url, os.environ.get("OPS_TOKEN") or os.environ["RENDER_OPS_API_TOKEN"])
+    else:
+        d = InProc(a.mode)
     await d.setup()
     today = ist_today()
     rows = []
@@ -308,19 +373,22 @@ async def amain(a):
         except Exception as e:  # keep going; count as failure
             rows.append({"id": c.id, "language": c.language, "reason": c.reason, "gold": c.action, "pred": f"ERROR:{type(e).__name__}",
                          "action_ok": False, "detail_ok": False, "turns": c.turns, "transcript": [], "errors": [str(e)[:200]]})
-        if i % 25 == 0:
+        if i % (5 if a.mode == "http" else 25) == 0:
             print(f"  {i}/{len(convs)}", flush=True)
     cost = await d.cost()
     rep = summarize(rows, cost, a.mode)
     out = ROOT / "evaluation" / "reports"
     out.mkdir(exist_ok=True)
-    (out / f"report_{a.mode}.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False))
-    (out / f"report_{a.mode}.md").write_text(markdown(rep))
+    (out / f"report_{a.mode}{a.suffix}.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+    (out / f"report_{a.mode}{a.suffix}.md").write_text(markdown(rep))
     print(markdown(rep)[:3500])
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["offline", "live"], default="offline")
+    ap.add_argument("--mode", choices=["offline", "live", "http"], default="offline")
+    ap.add_argument("--base-url", default="https://ndr-backend.onrender.com")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--ids", default="", help="comma-separated conversation ids to (re)run, e.g. CONV166,CONV181")
+    ap.add_argument("--suffix", default="", help="report filename suffix, e.g. _rerun")
     asyncio.run(amain(ap.parse_args()))
