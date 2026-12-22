@@ -13,6 +13,20 @@ const DEMO_REPLIES = [
   { l: "Switch to prepaid", t: "Can I pay online instead?" }, { l: "STOP", t: "STOP" },
 ];
 
+const ESCALATION_REASON: Record<string, string> = {
+  unclear_limit: "The customer's replies stayed unclear after several tries.",
+  address_not_allowed: "This brand does not allow address changes through the AI.",
+  reattempt_not_allowed: "This brand does not allow re-attempt scheduling through the AI.",
+  rto_policy: "Brand policy sends RTO / \"not ordered\" cases to a human.",
+  prepaid_via_human: "Brand policy routes prepaid-switch requests to a human.",
+  pincode_check_failed: "The new pincode could not be verified as serviceable.",
+  no_reply: "The customer did not reply after the reminder.",
+};
+const ESCALATION_EVENT: Record<string, string> = {
+  AGENT_ERROR_ESCALATED: "The AI hit an internal error, so it stopped rather than guess.",
+  WRITE_NOT_VERIFIED_ESCALATED: "The TMS change could not be verified, so a human should check it.",
+};
+
 function Dots() {
   return <span className="inline-flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-dots rounded-full bg-muted" style={{ animationDelay: `${i * 0.15}s` }} />)}</span>;
 }
@@ -45,9 +59,11 @@ export default function Workbench({ awb, onBack, onSummary }: { awb: string; onB
   const optedOut = conv?.status === "OPTED_OUT";
   const why = useMemo(() => {
     if (!d || !conv) return null;
-    const ev = [...d.timeline].reverse().find((e: any) => /escalat|handoff|takeover/i.test(e.event));
-    const meta = ev?.meta && Object.keys(ev.meta).length ? Object.values(ev.meta).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : "";
-    if (conv.status === "ESCALATED") return { tone: "risk", title: "The AI handed this to you", body: meta ? pretty(meta) : "It couldn't resolve this safely on its own. Take over to reply as a human." };
+    const ev = [...d.timeline].reverse().find((e: any) => /escalat/i.test(e.event));
+    const code = String(ev?.meta?.why || "");
+    const reason = ESCALATION_REASON[code] || (ev && ESCALATION_EVENT[ev.event]) || (conv.step === "NO_REPLY" ? ESCALATION_REASON.no_reply : "")
+      || "It could not resolve this safely on its own.";
+    if (conv.status === "ESCALATED") return { tone: "risk", title: "The AI handed this to you", body: `${reason} Take over to reply as a human.` };
     if (handoff) return { tone: "handoff", title: `AI is paused: ${conv.assigned} has this chat`, body: "Inbound messages are still stored. A customer STOP overrides everything." };
     if (conv.status === "AWAITING_CUSTOMER") return { tone: "saffron", title: "Waiting on the customer", body: "One reminder goes out automatically, then it comes to you." };
     return null;
@@ -112,7 +128,7 @@ export default function Workbench({ awb, onBack, onSummary }: { awb: string; onB
                     <Input autoFocus placeholder="Type your reply…" value={text} onChange={(e) => setText(e.target.value)} disabled={busy || optedOut} />
                     <Button disabled={busy || !text.trim()} type="submit"><Send size={14} />Send</Button></form>
                 ) : (
-                  <p className="text-xs text-muted">{optedOut ? "Customer opted out: no messaging possible." : "The AI is handling this chat. Take over to reply yourself."}</p>)}
+                  <p className="text-xs text-muted">{optedOut ? "Customer opted out: no messaging possible." : finished ? "This conversation is closed." : conv?.status === "ESCALATED" ? "The AI has stopped replying. Take over to answer the customer yourself." : "The AI is handling this chat. Take over to reply yourself."}</p>)}
                 {!handoff && !optedOut && (
                   <div className="rounded-lg border border-dashed border-line">
                     <button className="flex w-full items-center justify-between px-3 py-1.5 text-xs text-muted hover:text-fg" onClick={() => setDemoOpen(!demoOpen)}>
