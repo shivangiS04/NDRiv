@@ -751,6 +751,8 @@ class ConversationService:
     async def takeover(self, conv_id: str, operator: str) -> Ctx:
         async with self.lock(conv_id):
             ctx = await self.load(conv_id)
+            if ctx is None:
+                raise KeyError(conv_id)
             if ctx.status == ConvStatus.OPTED_OUT:
                 raise PermissionError("customer opted out")
             if ctx.status != ConvStatus.HUMAN_HANDOFF:
@@ -771,6 +773,8 @@ class ConversationService:
     async def operator_message(self, conv_id: str, operator: str, text: str) -> None:
         async with self.lock(conv_id):
             ctx = await self.load(conv_id)
+            if ctx is None:
+                raise KeyError(conv_id)
             if ctx.status == ConvStatus.OPTED_OUT:
                 raise PermissionError("customer opted out; messaging is blocked")
             if ctx.status != ConvStatus.HUMAN_HANDOFF:
@@ -786,6 +790,8 @@ class ConversationService:
     async def resume(self, conv_id: str, operator: str) -> None:
         async with self.lock(conv_id):
             ctx = await self.load(conv_id)
+            if ctx is None:
+                raise KeyError(conv_id)
             if ctx.status != ConvStatus.HUMAN_HANDOFF:
                 raise ValueError("conversation is not in human handoff")
             ctx.state.pop("last_in", None)
@@ -805,6 +811,8 @@ class ConversationService:
         """Operator marks an unresolved conversation as handled/closed. Audited; never counts as a rescue."""
         async with self.lock(conv_id):
             ctx = await self.load(conv_id)
+            if ctx is None:
+                raise KeyError(conv_id)
             if ctx.status not in (ConvStatus.ESCALATED, ConvStatus.HUMAN_HANDOFF, ConvStatus.AWAITING_CUSTOMER):
                 raise ValueError("only escalated, handed-off or waiting conversations can be closed")
             ctx.state.pop("resume", None)

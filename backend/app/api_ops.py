@@ -173,6 +173,8 @@ class OperatorMsg(Operator):
 async def takeover(cid: str, body: Operator):
     try:
         await state.svc.takeover(cid, body.operator)
+    except KeyError:
+        raise HTTPException(404, "unknown conversation")
     except PermissionError as e:
         raise HTTPException(409, str(e))
     return {"status": "HUMAN_HANDOFF"}
@@ -193,6 +195,8 @@ async def operator_message(cid: str, body: OperatorMsg):
 async def resume(cid: str, body: Operator):
     try:
         await state.svc.resume(cid, body.operator)
+    except KeyError:
+        raise HTTPException(404, "unknown conversation")
     except ValueError as e:
         raise HTTPException(409, str(e))
     return {"status": "resumed"}

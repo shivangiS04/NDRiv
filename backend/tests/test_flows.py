@@ -239,3 +239,9 @@ async def test_operator_can_close_a_handed_off_case_without_counting_a_rescue(tm
     assert "CASE_CLOSED_BY_OPERATOR" in ev and not ops  # audited, nothing written to the TMS
     with pytest.raises(ValueError):  # already closed
         await state.svc.close_case(cid, "fatima")
+
+
+async def test_operator_actions_on_unknown_conversation_are_404_not_500(tms):
+    for fn in (state.svc.takeover, state.svc.resume, state.svc.close_case):
+        with pytest.raises(KeyError):
+            await fn("nope", "fatima")
