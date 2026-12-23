@@ -10,6 +10,10 @@
 | Auto-deploy | on, from `main` of the GitHub repository |
 | Secrets | Render environment (TMS key, Gemini key, ops token, secret key); none in Git |
 
+## Deployed commit vs release commit
+
+The running commit is `1dd837a2c604` (shown by `/health`). The release commit `e2cbcc9` differs from it only in documentation, the v1.1 data README and an evaluation report: `git diff --name-only 1dd837a e2cbcc9` lists no file under `backend/`, `frontend/` or `render.yaml`. Render rebuilds a service only when files under its root directory change, so no redeploy was triggered, and the deployed runtime is byte-identical to the released runtime.
+
 ## Verified after pushing commit `1dd837a2c604`
 
 1. Render deploy status `live` for both services, deploy commit = `1dd837a`.
