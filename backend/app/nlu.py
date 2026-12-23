@@ -249,13 +249,17 @@ def parse_dateslot(text: str, today: Date) -> DateSlot:
 
 # --------------------------------------------------------------------------- address
 PIN_MARK = r"(?:pin\s*code|pincode|pin|postal\s*code|zip|पिन\s*कोड|पिनकोड|पिन|பின்\s*கோடு|பின்கோடு|பின்)"
-_LM_PREFIX = re.compile(r"^\s*(?:landmark(?:\s+is)?|near(?:by)?|opposite|opp\.?|behind|next to|beside)\s*[:\-]?\s+(.+)$", re.I)
+_LM_PREFIX = re.compile(r"^\s*(?:landmark(?:\s+is)?|near(?:by)?|opposite|opp\.?|behind|next to|beside|"
+                        r"(?:ke\s+)?paas\s+(?:mein|me|main)|(?:ke\s+)?nazdeek|(?:ke\s+)?nazdik|पास\s+में|नज़दीक|के\s+पास)\s*[:\-]?\s+(.+)$", re.I)
 _LM_SUFFIX = re.compile(
     r"^(.+?)\s+(?:ke\s+paas|ke\s+pass|ke\s+samne|ke\s+saamne|ke\s+aage|ke\s+nazdeek|pakkam|pakkathil|pakkathula|aduthu|edhirey|ethirey|ke\s+bagal(?:\s+mein)?|ke\s+piche|के\s*पास|के\s*सामने|"
     r"के\s*नज़दीक|के\s*पीछे|அருகில்|பக்கத்தில்|எதிரில்|அருகே)\s*$", re.I)
 _CHATTER = re.compile(
     r"^(?:(?:the|my|new|correct|full|complete)\s+)*(?:address|add(?:ress)?)\s*(?:is|hai|:)?\s*|^(?:पता|முகவரி)\s*(?:है|:)?\s*|"
-    r"^(?:house\s*no\.?\s*(?:is\s*)?missing|full\s+address)\s*:?\s*|^(?:it\s+is|it's|its|this\s+is)\s+", re.I)
+    r"^(?:house\s*no\.?\s*(?:is\s*)?missing|full\s+address)\s*:?\s*|^(?:it\s+is|it's|its|this\s+is)\s+|"
+    r"^(?:(?:mera|meri|mere|hamara|hamari)\s+)?(?:(?:naya|nayi|sahi|poora|pura)\s+)*(?:address|pata|pate)\s*(?:ye|yeh|is|hai|hi|:|-)*\s*|"
+    r"^(?:मेरा|मेरी|हमारा)\s*(?:नया|सही|पूरा)?\s*(?:पता|एड्रेस)\s*(?:है|ये|यह|:)*\s*|"
+    r"^(?:என்|எனது)\s*(?:புதிய\s*)?முகவரி\s*(?:என்னவென்றால்|:|-)?\s*", re.I)
 
 
 def _clean(s: str) -> str:
@@ -315,7 +319,7 @@ def parse_address(text: str) -> AddressParse:
             landmark = _clean(m2.group(1))
         else:
             # "Sector 21 near SBI ATM" inside one segment
-            m3 = re.search(r"\b(?:near(?:by)?|opposite|behind|landmark(?:\s+is)?)\s+(.+)$", sg, re.I)
+            m3 = re.search(r"\b(?:near(?:by)?|opposite|behind|landmark(?:\s+is)?|paas\s+(?:mein|me|main)|nazdeek|nazdik)\s+(.+)$", sg, re.I)
             if m3:
                 landmark = _clean(m3.group(1))
                 head = _clean(sg[:m3.start()])

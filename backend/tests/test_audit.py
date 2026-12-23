@@ -170,3 +170,27 @@ async def test_pii_reveal_is_audited_once_per_window(tms):
     async with SessionLocal() as s:
         ev = [e for e in (await s.execute(select(TimelineEvent))).scalars() if e.event_type == "PII_REVEALED"]
     assert len(ev) == 1 and ev[0].actor == "OPERATOR" and not ev[0].meta
+
+
+# ---------------------------------------------------------------- address lead-ins and landmarks in Hinglish / Hindi / Tamil
+ADDR_CASES = [
+    ("mera address hai Flat 12, Sunrise Apartments, Baner Road, Pune 411045, paas mein DMart", "Flat 12, Sunrise Apartments, Baner Road, Pune", "DMart", "411045"),
+    ("meri pata hai: 17/B, Lake Town, Kolkata 700089, nazdeek water tank", "17/B, Lake Town, Kolkata", "water tank", "700089"),
+    ("mera naya address Flat 3C, Ocean View, Marine Drive, Mumbai 400020 near Taj hotel", "Flat 3C, Ocean View, Marine Drive, Mumbai", "Taj hotel", "400020"),
+    ("मेरा पता है 45, राजौरी गार्डन, नई दिल्ली 110027, मंदिर के पास", "45, राजौरी गार्डन, नई दिल्ली", "मंदिर", "110027"),
+    ("என் முகவரி 22, காந்தி நகர், சென்னை 600040, பள்ளி அருகில்", "22, காந்தி நகர், சென்னை", "பள்ளி", "600040"),
+    ("address ye hai: House 8, 2nd Cross, Indiranagar, Bengaluru 560038, paas me metro station", "House 8, 2nd Cross, Indiranagar, Bengaluru", "metro station", "560038"),
+]
+
+
+@pytest.mark.parametrize("text,line1,landmark,pin", ADDR_CASES, ids=[f"addr{i}" for i in range(len(ADDR_CASES))])
+async def test_address_leadin_and_landmark_written_cleanly(tms, text, line1, landmark, pin):
+    awb, cid, _ = await start(tms, A, language=None)
+    r1 = await state.svc.handle_message(cid, text)
+    r2 = await state.svc.handle_message(cid, "haan sahi hai")
+    r3 = await state.svc.handle_message(cid, "yes") if not tms.ships[awb]["address"].get("pincode") == pin else []
+    a = tms.ships[awb]["address"]
+    assert a.get("pincode") == pin, (r1, r2, r3, a)
+    assert a.get("line1") == line1, a
+    assert a.get("landmark") == landmark, a
+    assert not re.search(r"(?i)\b(mera|meri|address hai|pata|முகவரி|पता)\b", a.get("line1", "")), a
