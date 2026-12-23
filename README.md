@@ -2,7 +2,11 @@
 
 AI-assisted recovery of failed cash-on-delivery shipments. The system ingests NDR events from the Dellivery TMS, opens a multilingual (English / Hindi / Hinglish / Tamil) conversation per shipment, resolves the issue (re-attempt slot, address fix, switch to prepaid, RTO), writes the outcome back to the TMS with **idempotent, verified** operations, and gives the NDR desk a live console with human takeover.
 
-> Built for the India AI Open Challenge Round 2 (Forward Deployed Engineer). Evidence-based notes: [docs/discovery.md](docs/discovery.md).
+> Built for the India AI Open Challenge Round 2 (Forward Deployed Engineer). Evidence-based notes: [docs/discovery.md](docs/discovery.md). Final engineering audit (architecture, dataset, requirements matrix, security, evaluation, integration tests, remediation, deployment verification): [docs/final-audit/](docs/final-audit/).
+
+**Features:** failure-specific openings in English, Hindi, Hinglish and Tamil (native script and romanised) · rule-based NLU with an optional PII-scrubbed LLM classifier (never acts) · explicit confirmation before every consequential action · idempotent TMS write-backs verified by reading state back · lost-response reconciliation · deterministic STOP that beats human takeover · ops console with takeover, timeline, analytics and health · evaluation harness (offline, live sandbox, and against the deployed HTTPS API).
+
+**Stack:** Python 3.11, FastAPI, async SQLAlchemy 2, Alembic, httpx, Postgres 16 (SQLite for local dev), Fernet; Next.js 14 + Tailwind; Docker; Render.
 
 ## The console: Rescue Desk
 
@@ -56,7 +60,7 @@ Deviations from the suggested stack: tables are created by Alembic (`backend/mig
 ## Key design decisions
 * **Never double-book.** Every logical write has one stable `Idempotency-Key` (`sha256(awb, ndr_id, op, payload)`) and one DB row (unique constraint). Intent is committed *before* the write; a conditional `UPDATE … WHERE status IN (PENDING,RETRYABLE)` claims it so concurrent workers can't both execute it. After any timeout/5xx the shipment is **read back and compared** before anything is re-sent (same key). "Done" is only said after a GET shows the intended state.
 * **LLM never acts.** Dates, slots, pincodes and intents are rule-extracted and validated by the policy engine; every consequential step needs an explicit customer "yes" in a dedicated confirmation state. The optional LLM fallback (`LLM_PROVIDER=openai_compat` with Gemini, or `anthropic`) is only consulted for messages the rules can't parse; it receives PII-masked text, returns one label from a closed set, and can only route to a question or a confirmation prompt, never to a write. Off by default.
-* **Privacy.** PII is Fernet-encrypted at rest, masked in the API/UI by default, scrubbed from all logs, never put in timeline metadata, and never sent to a third-party AI.
+* **Privacy.** PII is Fernet-encrypted at rest, masked in the API/UI by default, scrubbed from all logs, never put in timeline metadata, and never sent to a third-party AI: the optional LLM fallback receives only scrubbed text (no phone, email, pincode or name) and can only return a classification label.
 * **STOP beats everything**, including human takeover.
 
 ## Run locally
@@ -68,15 +72,33 @@ cd ../frontend && npm i && BACKEND_URL=http://localhost:8000 OPS_API_TOKEN=dev-o
 ```
 Or `docker compose up --build`. In the console open **System → Sync NDR feed** (or just press **Simulate failed delivery** in the header), then tap a language chip under *Play the customer* and watch the Rescue Receipt complete.
 
+### Configuration (environment variables; see `.env.example`, never commit real values)
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | `postgresql://…` in production (Render), SQLite by default locally. Alembic upgrades on container start. |
+| `SECRET_KEY` | Derives the Fernet key for PII/credentials at rest. |
+| `OPS_API_TOKEN` | Protects `/api/ops/*`; held server-side by the console proxy only. |
+| `TMS_BASE_URL`, `TMS_API_KEY` | Dellivery sandbox (`https://d2fx6o52qv8n2b.cloudfront.net`); create a key with `POST /v1/sandbox/tenants`. Evaluation requests carry their own key. |
+| `ENABLE_EVAL_ENDPOINTS`, `ENABLE_BACKGROUND_WORKERS`, `AUTO_OUTREACH` | Feature switches. |
+| `REMINDER_DELAY_S`, `OPTOUT_SCOPE` | One reminder after this delay; opt-out matching `awb` (sandbox only) or `phone` (production). |
+| `LLM_PROVIDER` (`none`/`anthropic`/`openai_compat`), `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional fallback classifier (Gemini free tier works). |
+| `BACKEND_URL`, `OPS_API_TOKEN`, `CONSOLE_PASSWORD` (console, server-side) | Proxy target, token, and optional HTTP Basic password for the whole console. |
+
+**Database:** `cd backend && alembic upgrade head` (14 tables). Local tests use SQLite; the suite also passes on Postgres 16.
+
+**Dataset:** the pack v1.1 is in `data/`. `ndr_events.jsonl` (generated PII) is git-ignored; fetch it from the official pack to run live evaluations.
+
 ## Evaluation endpoints (fixed contract)
 `POST /api/eval/conversations` `{"awb","tms_api_key"}` → `{"conversation_id","messages":[{"text"}]}`
 `POST /api/eval/conversations/{id}/messages` `{"text"}` → `{"messages":[{"text"}]}` (returns only after any TMS write **and** read-back verification). Enabled by `ENABLE_EVAL_ENDPOINTS=true`. Extras (additive): optional `message_id` for exact de-dup, `GET …/messages` for the transcript incl. reminders.
 
 ## Tests & evaluation
 ```bash
-cd backend && .venv/bin/python -m pytest tests -q                    # 34 unit/integration/e2e tests (fake TMS with failure injection)
+cd backend && .venv/bin/python -m pytest tests -q                    # 208 tests (fake TMS with failure injection); 4 more are opt-in live tests
 .venv/bin/python ../evaluation/run.py --mode offline                 # all 300 gold conversations
 .venv/bin/python ../evaluation/run.py --mode live --limit 27         # real sandbox, rate-limited
+.venv/bin/python ../evaluation/run.py --mode http --base-url https://ndr-backend.onrender.com   # full run through the public eval API (~1 h at 30 req/min)
+LIVE_TMS=1 LIVE_TMS_API_KEY=… .venv/bin/python -m pytest tests/test_live_sandbox.py -s   # lost-response/concurrency on the REAL TMS
 ```
 Reports land in `evaluation/reports/`. See [docs/evaluation.md](docs/evaluation.md) for results **and honest limitations** (the rules were developed against these 300 conversations, so offline numbers are not a held-out estimate).
 
