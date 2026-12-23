@@ -29,7 +29,7 @@ The running commit is `1dd837a2c604` (shown by `/health`). The release commit `e
 * **Free tier sleeps after ~15 min idle** (cold start ≈ 1 min): wake the console/backend before the evaluation window, or move both services to a paid plan (the `render.yaml` Blueprint specifies `starter` and a paid Postgres).
 * Reminders and the periodic sync only run while the instance is awake.
 * One backend instance (per-process rate limiter).
-* The console has no login unless `CONSOLE_PASSWORD` is set.
+* The console is public read-only (masked data); actions and PII reveal need `CONSOLE_PASSWORD`. See `final-submission-readiness.md`.
 
 ## Repository release status
 

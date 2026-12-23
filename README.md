@@ -82,7 +82,8 @@ Or `docker compose up --build`. In the console open **System → Sync NDR feed**
 | `ENABLE_EVAL_ENDPOINTS`, `ENABLE_BACKGROUND_WORKERS`, `AUTO_OUTREACH` | Feature switches. |
 | `REMINDER_DELAY_S`, `OPTOUT_SCOPE` | One reminder after this delay; opt-out matching `awb` (sandbox only) or `phone` (production). |
 | `LLM_PROVIDER` (`none`/`anthropic`/`openai_compat`), `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional fallback classifier (Gemini free tier works). |
-| `BACKEND_URL`, `OPS_API_TOKEN`, `CONSOLE_PASSWORD` (console, server-side) | Proxy target, token, and optional HTTP Basic password for the whole console. |
+| `BACKEND_URL`, `OPS_API_TOKEN` (console, server-side) | Proxy target and ops token. |
+| `CONSOLE_PASSWORD`, `CONSOLE_PUBLIC_READONLY` (console, server-side) | If set, the console is public **read-only** (masked data); state-changing actions and PII reveal require this password via HTTP Basic. `CONSOLE_PUBLIC_READONLY=false` requires it for everything. Unset = open (local dev only). |
 
 **Database:** `cd backend && alembic upgrade head` (14 tables). Local tests use SQLite; the suite also passes on Postgres 16.
 

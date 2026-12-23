@@ -39,7 +39,7 @@ Evidence key: **U** = automated test (fake TMS), **S** = real sandbox TMS (live 
 | M2 TMS integration | 15 | Real-TMS lost-response and concurrency tests, retries, limiter, pagination | Rate limiter is per process | 13–15 |
 | M3 Agent | 20 | 300/300 sample, 163 unseen cases, 4 languages, safe confirmation | Rule-based NLU is weaker on truly free text; LLM fallback is free tier | 15–19 |
 | M4 Write-back | 15 | 224/224 verified on live TMS, timeline complete | "Rescued" cannot be tied to actual delivery | 13–15 |
-| M5 Console | 15 | All views, takeover verified live | No automated UI tests; console has no login unless `CONSOLE_PASSWORD` is set | 11–14 |
+| M5 Console | 15 | All views, takeover verified live | No automated UI tests; public console is read-only; actions and PII reveal need the console password | 11–14 |
 | M6 Safety | 10 | PII, STOP, injection, policy tested | Free-tier LLM sees scrubbed text only; sandbox-only opt-out scope | 8–10 |
 | Engineering | 15 | Deployed, Postgres, 208 tests, docs, audit trail | Free-tier cold starts; repo must be public | 10–14 |
 | Bonus | +30 | Pincode check, Hindi/Tamil scripts | Voice not built | partial |
