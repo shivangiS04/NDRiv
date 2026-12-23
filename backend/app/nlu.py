@@ -148,6 +148,8 @@ DAYS_ALT = {0: ["monday", "mon", "somvar", "somwar", "सोमवार", "த�
             4: ["friday", "fri", "shukravar", "shukrawar", "शुक्रवार", "வெள்ளி"],
             5: ["saturday", "sat", "shanivar", "shaniwar", "शनिवार", "சனி"],
             6: ["sunday", "sun", "ravivar", "itwar", "raviwar", "रविवार", "ஞாயிறு"]}
+PAST_WEEKDAY = re.compile(r"(?:\blast|\bprevious|\bpast|\bpichle|\bpichhle|\bpichla|\bguzre|\bbeete|पिछले|கடந்த)\s+(?:"
+                          + "|".join(re.escape(n) for v in DAYS_ALT.values() for n in v) + r")")
 SLOT_WORDS = {"morning": ["morning", "mornin", "mrng", "morn", "subha", "subhaa", "subah", "subeh", "savere", "kaalai", "kalai", "सुबह", "सवेरे", "காலை"],
               "afternoon": ["afternoon", "noon", "after lunch", "lunch time", "dopahar", "dophar", "dupahar", "madhiyam",
                             "mathiyam", "mathiyaanam", "दोपहर", "மதியம்", "மதிய"],
@@ -179,6 +181,7 @@ def parse_date(text: str, today: Date) -> Date | None:
     m = re.search(r"(?:in|after)\s+(\d)\s+days?|(\d)\s+din\s+(?:baad|me|mein)|(\d)\s*दिन", t)
     if m:
         return today + timedelta(days=int(next(g for g in m.groups() if g)))
+    t = PAST_WEEKDAY.sub(" ", t)       # "last friday" is in the past: never turn it into the coming Friday
     for wd, names in DAYS_ALT.items():
         if has(t, names):
             ahead = (wd - today.weekday()) % 7
@@ -351,6 +354,7 @@ class Intent:
     addr: AddressParse = field(default_factory=AddressParse)
     only_pincode: str | None = None
     no_landmark: bool = False
+    ambiguous: bool = False        # contradictory short reply such as "haan nahi": never treated as a confirmation
 
 
 def analyze(text: str, today: Date) -> Intent:
@@ -372,6 +376,10 @@ def analyze(text: str, today: Date) -> Intent:
     it.no = has(t, NO) and not it.refuse
     if it.refuse and has(t, ["nahi", "नहीं", "no"]) and not (it.did_not_order or neg_want or has(t, ["cancel", "return"])):
         it.no = True
+    benign = re.sub(r"\b(?:no problem|no worries|no issue|not a problem|koi baat nahi|koi dikkat nahi|no doubt)\b", " ", t)
+    if it.yes and it.no and has(benign, NO) and len(t.split()) <= 6 and not (it.ds.date or it.ds.slot) and not it.wants_delivery:
+        it.yes = it.no = False
+        it.ambiguous = True
     nl = _norm(re.sub(r"[^\w\s\u0900-\u097F\u0B80-\u0BFF']", " ", t))
     it.no_landmark = nl in {x for x in NO_LANDMARK} or has(t, ["no landmark", "landmark nahi", "koi landmark nahi"])
     m = re.fullmatch(r"\D{0,25}?(\d{5,6})\D{0,15}", text.strip())

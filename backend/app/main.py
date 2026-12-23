@@ -1,4 +1,5 @@
 import asyncio
+import os
 import contextvars
 import hashlib
 import hmac
@@ -105,7 +106,8 @@ async def health():
         db_ok = False
     return {"status": "ok" if db_ok else "degraded", "database": "ok" if db_ok else "down",
             "workers": {"enabled": cfg0.enable_background_workers, "heartbeats": state.workers.heartbeat},
-            "eval_endpoints": cfg0.enable_eval_endpoints, "version": app.version}
+            "eval_endpoints": cfg0.enable_eval_endpoints, "version": app.version,
+            "commit": (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "unknown")[:12]}
 
 
 @app.post("/api/webhooks/tms")

@@ -4,7 +4,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from .agent import Ctx, ConversationService
 from .config import get_settings
@@ -99,18 +99,19 @@ class Workers:
         for rid, cid in due_ids:
             async with self.svc.lock(cid):
                 async with self.factory() as s:
-                    r = await s.get(Reminder, rid)
                     c = await s.get(Conversation, cid)
-                    ok = (r.status == "SCHEDULED" and c.last_customer_at is None
-                          and c.status == ConvStatus.AWAITING_CUSTOMER)  # not resolved / stopped / human
+                    ok = c.last_customer_at is None and c.status == ConvStatus.AWAITING_CUSTOMER  # not resolved / stopped / human
                     if not ok:
-                        r.status = "CANCELLED"
+                        await s.execute(update(Reminder).where(Reminder.id == rid, Reminder.status == "SCHEDULED").values(status="CANCELLED"))
                         await s.commit()
                         continue
-                    r.status, r.sent_at = "SENT", now
                     ctx_delay = BrandPolicy.from_config(c.shipment.brand, None).reminder_delay_s or get_settings().reminder_delay_s
-                    r.escalate_at = now + timedelta(seconds=ctx_delay)
+                    # Atomic claim: a single conditional UPDATE, so two backend instances (or a retried tick) can never both send it.
+                    claim = await s.execute(update(Reminder).where(Reminder.id == rid, Reminder.status == "SCHEDULED")
+                                            .values(status="SENT", sent_at=now, escalate_at=now + timedelta(seconds=ctx_delay)))
                     await s.commit()
+                    if claim.rowcount != 1:
+                        continue
                 ctx = await self.svc.load(cid)
                 self.svc.say(ctx, "reminder")
                 self.svc.ev(ctx, "REMINDER_SENT", "SYSTEM")
@@ -119,14 +120,15 @@ class Workers:
         for rid, cid in esc_ids:
             async with self.svc.lock(cid):
                 async with self.factory() as s:
-                    r = await s.get(Reminder, rid)
                     c = await s.get(Conversation, cid)
                     if c.last_customer_at is not None or c.status != ConvStatus.AWAITING_CUSTOMER:
-                        r.escalate_at = None
+                        await s.execute(update(Reminder).where(Reminder.id == rid).values(escalate_at=None))
                         await s.commit()
                         continue
-                    r.escalated_at = now
+                    claim = await s.execute(update(Reminder).where(Reminder.id == rid, Reminder.escalated_at.is_(None)).values(escalated_at=now))
                     await s.commit()
+                    if claim.rowcount != 1:
+                        continue
                 ctx = await self.svc.load(cid)
                 ctx.status, ctx.step = ConvStatus.ESCALATED, "NO_REPLY"
                 self.svc.record_outcome(ctx, "UNREACHABLE", confirmed=False, confidence=0.9, review=True)

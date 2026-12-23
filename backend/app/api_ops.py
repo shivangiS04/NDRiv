@@ -16,6 +16,7 @@ from .models import (Brand, ConvStatus, Conversation, Message, NDREvent, Operato
                      Tenant, TimelineEvent, TMSOperation)
 from .pii import decrypt_json, decrypt_str, mask_address
 from .policy import BrandPolicy, GLOBAL_ALLOWED_ACTIONS
+from .timeline import add_event
 from .timeutil import utcnow
 from .tms.client import TMSAuthError, TMSError, TMSUnavailable
 from .tms.registry import client_for
@@ -108,6 +109,13 @@ async def shipment_detail(awb: str, reveal: bool = False):
         ops = (await s.execute(select(TMSOperation).where(TMSOperation.shipment_id == sh.id).order_by(TMSOperation.created_at))).scalars().all()
         tl = (await s.execute(select(TimelineEvent).where(TimelineEvent.shipment_id == sh.id).order_by(TimelineEvent.at))).scalars().all()
         pii = decrypt_json(sh.pii_enc)
+        if reveal:   # audit every unmasking of customer PII (the console polls, so record at most one event per 5 minutes)
+            last = (await s.execute(select(func.max(TimelineEvent.at)).where(TimelineEvent.shipment_id == sh.id,
+                                                                            TimelineEvent.event_type == "PII_REVEALED"))).scalar()
+            if last is None or (utcnow() - last).total_seconds() > 300:
+                add_event(s, tenant_id=sh.tenant_id, shipment_id=sh.id, awb=sh.awb, conversation_id=conv.id if conv else None,
+                          event_type="PII_REVEALED", actor="OPERATOR")
+                await s.commit()
     cust = {"name": pii["name"], "phone": pii["phone"], "address": pii["address"]} if reveal else {
         "name": sh.name_masked, "phone": sh.phone_masked,
         "address": {"line1": mask_address(pii["address"].get("line1", "")), "city": sh.city, "pincode": "***" + sh.pincode[-2:]}}
