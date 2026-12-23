@@ -5,12 +5,12 @@ Checked 2026-12-23 (IST). Status words: PASS, PARTIAL, FAIL, BLOCKED.
 | # | Item | Value / result | Status |
 |---|---|---|---|
 | 1 | GitHub repository | https://github.com/shivangiS04/NDRiv (owner `shivangiS04`, remote `origin`, default branch `main`; no other branches or tags) | PASS |
-| 2 | Public / private | An unauthenticated request returns HTTP 404 for both the web page and the API, which is how GitHub answers for a **private** repository. Not changed: see below | **BLOCKED** |
-| 3 | Repository creation date (`created_at`) | **Not retrievable**: reading it for a private repo needs an authenticated GitHub API call; the machine has no `gh` CLI, no token in the environment, and the credential stored in the macOS keychain was deliberately not extracted. Upper bound only: the first commit in history is `f90354f`, 2026-12-21 12:47:34 IST, and a repository exists before its first push | **BLOCKED** |
+| 2 | Public / private | `gh repo view` (authenticated, 2026-12-23): `visibility: PRIVATE`, default branch `main`, not a fork. **Not yet changed** (see below) | **BLOCKED** |
+| 3 | Repository creation date (`created_at`) | **2026-12-21T06:35:24Z (2026-12-21 12:05:24 IST)**, read from GitHub via the authorised `gh` CLI. First commit `f90354f` follows at 12:47:34 IST | PASS (retrieved) |
 | 4 | Challenge unlock date used | **Not provided to this audit** and not stated anywhere in the pack. Indicators only (not authoritative): the v1.1 zip's upload stamp encoded in its file name is 2026-12-21 13:59:35 IST; the committed v1.0 data README (old sandbox host) shows the repo started from the v1.0 pack | **BLOCKED** |
-| 5 | Creation-date compliance | Cannot be determined without items 3 and 4. If `created_at` is earlier than the unlock time, making the repo public cannot change that: GitHub's creation date is immutable | **BLOCKED** |
+| 5 | Creation-date compliance | Needs the unlock time (item 4). Creation `2026-12-21 12:05:24 IST` must be later than it. If it is earlier, making the repo public cannot change this: GitHub's creation date is immutable | **BLOCKED (awaiting unlock time)** |
 | 6 | Final Git commit | Runtime code: `c76d30d`. `HEAD` on `main` is the commit that contains this file (docs only after `c76d30d`); `git log -1` and the remote agree at push time | PASS |
-| 7 | Actual Render deployed commit | Both services deployed by commit id. `/health` reports the running commit; after the final push both services were deployed to `HEAD` and `/health` matched (see the release message) | PASS |
+| 7 | Actual Render deployed commit | Runtime commit `f42afc5` deployed by commit id on both services (docs-only commits pushed after it do not trigger a rebuild). `/health` reports the running commit; after the final push both services were deployed to `HEAD` and `/health` matched (see the release message) | PASS |
 | 8 | Frontend URL | https://ndr-console.onrender.com | PASS |
 | 9 | Backend URL | https://ndr-backend.onrender.com | PASS |
 | 10 | Health URL | https://ndr-backend.onrender.com/health (`status`, `database`, worker heartbeats, `commit`) | PASS |
