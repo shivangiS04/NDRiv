@@ -10,6 +10,16 @@ os.environ["SECRET_KEY"] = "test-secret"
 os.environ["REMINDER_DELAY_S"] = "0"
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
+# Pin "today" for the offline suite. Booking rules depend on the calendar (window today..+3 days, never Sunday),
+# so phrases like "day after tomorrow" are valid on a Monday and correctly refused on a Friday. Without a fixed
+# date the suite passes or fails depending on the weekday it runs. Live sandbox tests (LIVE_TMS=1) use the real clock.
+if not os.environ.get("LIVE_TMS"):
+    from datetime import date, datetime as _dt  # noqa: E402
+    import app.timeutil as _tu  # noqa: E402
+    _today = date.fromisoformat(os.environ.get("NDR_TEST_TODAY", "2026-12-21"))  # a Monday
+    _tu.ist_today = lambda: _today
+    _tu.ist_now = lambda: _dt.combine(_today, _dt.min.time()).replace(hour=10, tzinfo=_tu.IST)
+
 import pytest_asyncio  # noqa: E402
 import pytest  # noqa: E402
 
